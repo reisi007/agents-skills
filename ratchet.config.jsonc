@@ -56,6 +56,28 @@
         "baseline": "fixed",
         "description": "counts the commits of the history whose message has no `Verify:` line; a project with tagged releases narrows the window with `since`",
         "count": { "agent_rule": "unverified-commits" }
+      },
+      // Local-plugin template quality: both are constant ceilings (not
+      // ratchets), so a deliberately larger plugin must raise the baseline.
+      "plugin-files": {
+        "class": "setup surface of the versioned local-plugin template",
+        "incident": "prevention: the whole template directory is copied to every device at bring-up; untracked extras multiply what each device must install",
+        "unit": "files",
+        "direction": "ceiling",
+        "baseline": "fixed",
+        "tier": "fast",
+        "description": "regular files under .agents/skills/update-models/templates/openai-allowlist/, counted recursively; index.ts and its README are the intended minimum",
+        "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-files"] }
+      },
+      "plugin-file-max-lines": {
+        "class": "context cost of the versioned local-plugin code",
+        "incident": "prevention: a plugin is read in full when installed or reviewed; one oversized source file hides changes and burns context",
+        "unit": "lines",
+        "direction": "ceiling",
+        "baseline": "fixed",
+        "tier": "fast",
+        "description": "longest single file under .agents/skills/update-models/templates/openai-allowlist/ in wc -l semantics; ceiling 400 lines per file",
+        "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-file-max-lines"] }
       }
     }
   }
