@@ -79,7 +79,9 @@ opencode api get /api/model | jq -r '
 
 Expected: exactly two rows — `luna-latest-272 true gpt-6-luna 272000` and
 `terra-latest-272 true gpt-6.1-terra 272000` — despite **no** `disabled` entries
-in the config. That is the fail-closed proof.
+in the config. That is the fail-closed proof. The policy is also unit-tested
+(`node --test tests/openai-allowlist/*.test.mjs`, CI: `Plugin tests` workflow);
+re-run it after changing `ALLOWED`, `DENIED` or the transform.
 
 ## Paste-ready prompt for a fresh device
 

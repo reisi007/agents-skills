@@ -28,7 +28,8 @@ models published later — is disabled. No `disabled: true` denylist in
 
    ```text
    <agents-skills>/.agents/plugins/openai-allowlist/
-   ├── index.ts        ← the plugin
+   ├── index.ts        ← the plugin (fail-closed transform)
+   ├── policy.mjs      ← pure allow/deny logic, unit-tested
    └── README.md       ← this file
    ```
 
@@ -81,6 +82,16 @@ models published later — is disabled. No `disabled: true` denylist in
   change: a plugin API change can silently break a transform. `editor.remove()`
   is a silent no-op for config-listed models (issue #63100); this plugin uses
   `enabled = false`.
+
+## Tests
+
+The allow/deny policy is pure and unit-tested with Node's built-in test runner;
+the dedicated `Plugin tests` GitHub workflow runs it on pushes and PRs. The
+budget workflow only validates file/line counts, not plugin behaviour.
+
+```sh
+node --test tests/openai-allowlist/*.test.mjs
+```
 
 Roles are intentionally untouched: root, `plan`, `build`, `general` and
 `explore` stay on `opencode-go/hy4-flash-300k`.
