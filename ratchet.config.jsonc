@@ -15,7 +15,7 @@
       // `agent-rules` preset, the three of the skill budget and the two of the
       // local-plugin template.  The floor keeps a clean checkout from passing
       // vacuously if a rule is removed.
-      "fast": { "floor": 9 }
+      "fast": { "floor": 11 }
     },
     "rules": {
       "advertised-skills": {
@@ -58,11 +58,11 @@
         "description": "counts the commits of the history whose message has no `Verify:` line; a project with tagged releases narrows the window with `since`",
         "count": { "agent_rule": "unverified-commits" }
       },
-      // Local-plugin template quality: both are constant ceilings (not
-      // ratchets), so a deliberately larger plugin must raise the baseline.
+      // Repo-loaded plugin quality: both are constant ceilings (not ratchets),
+      // so a deliberately larger plugin must raise the baseline.
       "plugin-files": {
-        "class": "setup surface of the versioned local-plugin template",
-        "incident": "prevention: the whole template directory is copied to every device at bring-up; untracked extras multiply what each device must install",
+        "class": "surface of the repo-loaded plugin directory",
+        "incident": "prevention: the directory loads in every session from the versioned repo; untracked extras multiply what sessions load and reviewers read",
         "unit": "files",
         "direction": "ceiling",
         "baseline": "fixed",
@@ -71,7 +71,7 @@
         "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-files"] }
       },
       "plugin-file-max-lines": {
-        "class": "context cost of the versioned local-plugin code",
+        "class": "context cost of the repo-loaded plugin code",
         "incident": "prevention: a plugin is read in full when installed or reviewed; one oversized source file hides changes and burns context",
         "unit": "lines",
         "direction": "ceiling",

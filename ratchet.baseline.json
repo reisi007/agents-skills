@@ -22,7 +22,7 @@
     },
     "plugin-files": {
       "value": 4,
-      "reason": "Constant ceiling of four files for the copied plugin directory (index.ts, README + one helper each)"
+      "reason": "Constant ceiling of four files for the repo-loaded plugin directory (index.ts, README + one helper each)"
     },
     "rule-file-max-lines": {
       "value": 80
