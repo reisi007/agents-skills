@@ -18,8 +18,8 @@ root `model` and every `agents.<role>.model` stay on
   Alias, not variant, not plugin, downward only — see `references/context-caps.md`.
 - Fail-closed filter: the local plugin disables every OpenAI model that is not
   on the allowlist, including models published later. No `disabled: true`
-  denylist in `opencode.jsonc` is needed or maintained. Template (plugin plus
-  its installation README): `.agents/plugins/openai-allowlist/`.
+  denylist in `opencode.jsonc` is needed or maintained. The versioned plugin
+  (plus its installation README): `.agents/plugins/openai-allowlist/`.
 - White/blacklist are both one-line edits in the plugin (see Anleitung below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
@@ -44,7 +44,7 @@ circulates is **not** effective in V2: with a whitelist in the global config,
   enabled. `editor.remove()` is a silent no-op for config-listed models
   (issue #63100) — use `enabled = false`, never `remove()`.
 
-## Anleitung — installation and day-to-day changes
+## Installation and day-to-day changes
 
 The full step-by-step guide, config snippet and troubleshooting live in
 `.agents/plugins/openai-allowlist/README.md`. In short:
