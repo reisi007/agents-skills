@@ -14,14 +14,14 @@ Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
 "providers": {
   "opencode-go": {
     "models": {
+      "hy4-flash-300k": {
+        "modelID": "hy4-flash",
+        "name": "Hy4 Flash (300k)",
+        "limit": { "context": 300000 }
+      },
       "deepseek-v4.1-flash-300k": {
         "modelID": "deepseek-v4.1-flash",
         "name": "DeepSeek V4.1 Flash (300k)",
-        "limit": { "context": 300000 }
-      },
-      "hy4-flash-free-300k": {
-        "modelID": "hy4-flash-free",
-        "name": "Hy4 Flash Free (300k)",
         "limit": { "context": 300000 }
       }
     }
@@ -29,7 +29,11 @@ Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
 }
 ```
 
-The global config exposes exactly two aliases: DeepSeek V4.1 Flash at **300,000** for the root default and main agents (`plan`, `build`), and Hy4 Flash Free at **300,000** for the subagent roles (`general`, `explore`). The DeepSeek cap was raised from 250k on 2026-11-18; both catalog windows stay selectable uncapped in `/models`.
+The global config selects `hy4-flash-300k` at **300,000** for the root default
+and all agents (`plan`, `build`, `general`, `explore`). The DeepSeek 300k alias
+is kept selectable but no role has picked it since 2026-12-01; its cap was raised
+from 250k on 2026-11-18. Both catalog windows stay selectable uncapped in
+`/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
 `capabilities`, `cost`, `variants`, `compatibility`, `family`, `package` and every
@@ -62,12 +66,12 @@ same object when it exceeds the new context.
 - **Split:** main agents (`plan`, `build`) take the larger cap, subagents the
   smaller one; a subagent's task is narrow, its transcript should be too. A main
   agent that also serves as a subagent keeps `mode: all`. At equal caps the same
-  split can use a different model per role — here DeepSeek for main agents and
-  free Hy4 Flash Free for `general` and `explore`.
+  split can use a different model per role; all roles currently share the
+  `hy4-flash-300k` alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two aliases cover the models in
-  use; a ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two aliases are declared, one
+  is in use; a ladder of every size is clutter.
 
 ## Alternative, and verify
 
@@ -78,5 +82,5 @@ shape of model, the alias when the choice must hold per session or per agent.
 ```sh
 opencode reload
 opencode api get /api/model \
-  | jq -r '.data[] | select(.id|test("(deepseek-v4\\.1-flash|hy4-flash-free)-300k$")) | "\(.id) \(.limit.context)/\(.limit.output)"'
+  | jq -r '.data[] | select(.id|test("hy4-flash-300k$")) | "\(.id) \(.limit.context)/\(.limit.output)"'
 ```
