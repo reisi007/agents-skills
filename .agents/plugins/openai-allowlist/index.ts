@@ -1,6 +1,7 @@
 // Fail-closed OpenAI model picker. See README.md in this directory for install,
 // forwarding, white/blacklist and verification.
 import { Plugin } from "@opencode/plugin"
+import { isSelectable } from "./policy.mjs"
 
 const PROVIDER = "openai"
 
@@ -19,8 +20,7 @@ export default Plugin.define({
   async setup(ctx) {
     await ctx.model.transform((editor) => {
       for (const model of editor.list(PROVIDER)) {
-        const allowed = ALLOWED.size === 0 || ALLOWED.has(model.id)
-        if (allowed && !DENIED.has(model.id)) continue
+        if (isSelectable(model.id, ALLOWED, DENIED)) continue
         editor.update(model.providerID, model.id, (draft) => {
           draft.enabled = false
         })
