@@ -20,7 +20,7 @@ root `model` and every `agents.<role>.model` stay on
   on the allowlist, including models published later. No `disabled: true`
   denylist in `opencode.jsonc` is needed or maintained. The versioned plugin
   (plus its installation README): `.agents/plugins/openai-allowlist/`.
-- White/blacklist are both one-line edits in the plugin (see Anleitung below).
+- White/blacklist are both one-line edits in the plugin (see the sections below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
 
