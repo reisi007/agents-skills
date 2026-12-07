@@ -20,7 +20,7 @@ agents-skills/
 │   └── build-verify.md       ← push flow: pull, implement, commit, review the range, push
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
 ├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
-│   └── openai-allowlist/    ← fail-closed OpenAI picker + README (install, forwarding, white/blacklist)
+│   └── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and README
 ├── .agents/gates/           ← canonical agent-rule gates: `count.sh` + `ratchet.fragment.jsonc` for every project
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration

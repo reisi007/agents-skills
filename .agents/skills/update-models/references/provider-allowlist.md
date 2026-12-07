@@ -1,10 +1,13 @@
 # Provider allowlist — OpenAI: stable Luna/Terra aliases at 272k
 
 Standing user decision (2026-12-07), to re-apply on **every device at initial
-setup** (see `agent-config` §5). Scope: the **OpenAI model picker only**. The
-root `model` and every `agents.<role>.model` stay on
+setup** (see `agent-config` §5). Scope of the standing aliases: the **OpenAI
+model picker**. The root `model` and every `agents.<role>.model` stay on
 `opencode-go/hy4-flash-300k`; `namespaceRule: opencode-go-only` in
-`model-preferences.md` is unchanged.
+`model-preferences.md` is unchanged. The local plugin is **provider-scoped by
+configuration**: only providers with a policy are touched; `opencode-go` has
+none, so its uncapped originals (`hy4-flash`, `deepseek-v4.1-flash`) and its
+300k aliases stay exactly as the global config/catalog provide them.
 
 ## Rule
 
@@ -15,14 +18,38 @@ root `model` and every `agents.<role>.model` stay on
 - Cap: `limit.context: 272000` and `limit.input: 272000` on both aliases.
   Terra's catalog input is 500000 and must be lowered when the context shrinks;
   Luna's catalog input is already 272000. `limit.output: 128000` is inherited.
-  Alias, not variant, not plugin, downward only — see `references/context-caps.md`.
-- Fail-closed filter: the local plugin disables every OpenAI model that is not
-  on the allowlist, including models published later. No `disabled: true`
-  denylist in `opencode.jsonc` is needed or maintained. The versioned plugin
-  (plus its installation README): `.agents/plugins/openai-allowlist/`.
-- White/blacklist are both one-line edits in the plugin (see the sections below).
+  Alias, not variant, downward only — see `references/context-caps.md`.
+- **OpenAI-only fail-closed filter**: the local plugin disables every OpenAI
+  model not on the allowlist, including models published later. Providers
+  without a policy — currently all but `openai` — are untouched. No
+  `disabled: true` denylist in `opencode.jsonc` is needed. The versioned plugin
+  (plus its installation README): `.agents/plugins/model-allowlist/`.
+- `.agents/plugins/model-allowlist/config.json` is the source of truth for the
+  **plugin decision**: one entry per provider under `policies`, its model keys
+  and its caps. The global `opencode.jsonc` defines the selectable alias
+  entries and must agree with it. Ours configures only `openai`:
+  `enabled: ["luna-latest-272", "terra-latest-272"]`, `disabled: []`, and both
+  aliases capped at `context: 272000, input: 272000`.
+- White/blacklist are config edits there, not code edits (see below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
+
+## Selection semantics (`config.json`)
+
+- `policies` is keyed by `providerID`; model keys inside a policy are plain
+  model IDs. `editor.list()` is called with no argument to discover models,
+  then each model's provider selects its policy. **No policy = untouched**:
+  the model is never passed to `editor.update` and keeps its catalog limit.
+- **`enabled` non-empty = whitelist** for that provider: only its listed model
+  IDs remain active; every other model of that provider, including future
+  ones, is disabled. This is the shipped OpenAI mode.
+- **`enabled` empty = blacklist** for that provider: all other models of that
+  provider remain active; only IDs in `disabled` are hidden.
+- **`disabled` always wins** in both modes, within its provider.
+- **`limits`** are per provider and per model: downward-only `Math.min`
+  ceilings on `limit.context` and `limit.input`; unlisted models are untouched.
+- `opencode-go` is intentionally not configured here: restrict it in the web
+  interface instead. Its uncapped originals and 300k aliases stay selectable.
 
 ## Why a plugin, not V1 `whitelist` or config-only (verified 2026-12-07, v2.4.5)
 
@@ -41,20 +68,24 @@ circulates is **not** effective in V2: with a whitelist in the global config,
   (model-level policies); #44070 (`model.use`) was closed as not planned.
   `enabled_providers`/`disabled_providers` are deprecated; V2 uses `policies`.
 - Config-only `disabled: true` per model is a denylist: new models arrive
-  enabled. `editor.remove()` is a silent no-op for config-listed models
-  (issue #63100) — use `enabled = false`, never `remove()`.
+  enabled. `editor.remove()` is a no-op for config-listed models (issue
+  #63100). For aliases declared in global `opencode.jsonc` the config wins
+  after transforms, so hiding or re-capping such an alias requires editing
+  `config.json` and/or the global config; the transform is authoritative for
+  catalog models not declared there. Never claim the plugin can hide a
+  config-declared alias.
 
 ## Installation and day-to-day changes
 
 The full step-by-step guide, config snippet and troubleshooting live in
-`.agents/plugins/openai-allowlist/README.md`. In short:
+`.agents/plugins/model-allowlist/README.md`. In short:
 
 1. Add the repo plugin directory to the global `plugins` array (absolute path,
    adjusted per device), so updates arrive with `git pull`:
 
    ```jsonc
    "plugins": [
-     "/Users/<user>/dev/agents-skills/.agents/plugins/openai-allowlist"
+     "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist"
    ]
    ```
 
@@ -65,23 +96,26 @@ The full step-by-step guide, config snippet and troubleshooting live in
 
 **Forwarding** = change only `modelID` in the config to a newer real OpenAI
 model ID; alias names, cap, plugin and role assignments stay. **Whitelist** =
-`ALLOWED` in `index.ts` holds the alias IDs. **Blacklist** = `ALLOWED` empty
-(`new Set([])`) plus IDs in `DENIED`; `DENIED` wins in both modes.
+a provider's `config.json` policy has a non-empty `enabled`. **Blacklist** =
+that provider's `enabled: []` plus IDs in `disabled`; `disabled` wins in both
+modes. Add or disable a model by editing `config.json` only.
 
 ## Verify
 
 ```sh
-opencode plugin list          # openai-allowlist / local must appear
+opencode plugin list          # model-allowlist / local must appear
 opencode api get /api/model | jq -r '
-  .data[] | select(.providerID=="openai") |
-  [.id, (.enabled|tostring), (.modelID), (.limit.context|tostring)] | @tsv'
+  .data[] | select(.enabled == true) |
+  [.providerID, .id, (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: exactly two rows — `luna-latest-272 true gpt-6-luna 272000` and
-`terra-latest-272 true gpt-6.1-terra 272000` — despite **no** `disabled` entries
-in the config. That is the fail-closed proof. The policy is also unit-tested
-(`node --test tests/openai-allowlist/*.test.mjs`, CI: `Plugin tests` workflow);
-re-run it after changing `ALLOWED`, `DENIED` or the transform.
+Expected: exactly two enabled `openai` rows — `openai luna-latest-272 272000`
+and `openai terra-latest-272 272000` — despite **no** `disabled` entries in the
+config. That is the OpenAI-scoped fail-closed proof. `opencode-go` rows are
+unchanged: the uncapped originals and the two 300k aliases stay enabled.
+The policy is also unit-tested with a fake editor
+(`node --test tests/model-allowlist/*.test.mjs`, CI: `Plugin tests` workflow);
+re-run it after changing `config.json` or the transform.
 
 ## Paste-ready prompt for a fresh device
 
@@ -92,14 +126,17 @@ re-run it after changing `ALLOWED`, `DENIED` or the transform.
 > other model entries. Keep `settings.reasoningEffort: xhigh` on Luna — a model
 > setting, not a variant (the standing `variants: none` rule still holds).
 > Point the global `plugins` array at the repo directory
-> `<agents-skills>/.agents/plugins/openai-allowlist` (absolute path, no copy or
-> symlink), remove any older machine copy, and read its README for install and
-> operation. Its `ALLOWED` set holds
-> the two alias IDs (whitelist; empty = blacklist mode, DENIED hides
-> individual IDs), and it disables every OpenAI model not allowed, including
-> future ones.
+> `/absolute/path/to/agents-skills/.agents/plugins/model-allowlist` (absolute
+> path, no copy or symlink), remove any older machine copy, and read its README
+> for install and operation. Its `config.json` is the source of truth for the
+> plugin decision: `policies.openai.enabled` holds the two alias IDs
+> (whitelist; empty = blacklist mode, `disabled` hides individual IDs) and
+> `policies.openai.limits` keeps both at 272000. Only `openai` has a policy:
+> every other/future OpenAI model is disabled, while `opencode-go` models —
+> including the uncapped originals and the 300k aliases — stay as configured
+> and can be restricted in the web interface instead.
 > Do not touch any role assignment — root, plan, build, general and explore
 > stay on `opencode-go/hy4-flash-300k`. Record the rule in
 > `model-preferences.md` (`openaiProvider`), restart the service, and confirm
-> `opencode plugin list` shows `openai-allowlist` and `/api/model` lists exactly
-> those two aliases.
+> `opencode plugin list` shows `model-allowlist` and `/api/model` lists exactly
+> those two OpenAI aliases as enabled.

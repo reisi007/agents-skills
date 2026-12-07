@@ -1,0 +1,12 @@
+{
+  "policies": {
+    "openai": {
+      "enabled": ["luna-latest-272", "terra-latest-272"],
+      "disabled": [],
+      "limits": {
+        "luna-latest-272": { "context": 272000, "input": 272000 },
+        "terra-latest-272": { "context": 272000, "input": 272000 }
+      }
+    }
+  }
+}
