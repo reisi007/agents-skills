@@ -7,20 +7,30 @@ models published later — is disabled. No `disabled: true` denylist in
 
 ## Install (every device)
 
-1. Copy **this whole directory** to
-   `~/.config/opencode/plugins/openai-allowlist/`, so the machine has:
+1. Point the global `plugins` array at this directory in the versioned repo —
+   an absolute path, adjusted per device:
+
+   ```jsonc
+   // ~/.config/opencode/opencode.jsonc
+   "plugins": [
+     "/Users/<user>/dev/agents-skills/.agents/plugins/openai-allowlist"
+   ]
+   ```
+
+   That loads the plugin **from the repo**, so `git pull` updates the code
+   automatically (restart the service afterwards) — there is no machine copy
+   to drift and no symlink. Configured local paths must be directories. If a
+   copy under `~/.config/opencode/plugins/openai-allowlist/` or a direct
+   `openai-allowlist.ts` exists from an earlier setup, delete it: OpenCode
+   auto-discovers those too and would register the same ID twice.
+
+   This directory is the versioned source:
 
    ```text
-   ~/.config/opencode/plugins/openai-allowlist/
+   <agents-skills>/.agents/plugins/openai-allowlist/
    ├── index.ts        ← the plugin
    └── README.md       ← this file
    ```
-
-   Copy the contents — do **not** symlink the repo directory. Direct `.ts`
-   files and immediate package directories under `~/.config/opencode/plugins/`
-   are auto-discovered; no `plugins` entry in `opencode.jsonc` is needed.
-   Do not leave an older `~/.config/opencode/plugins/openai-allowlist.ts`
-   beside the directory: both would register the same plugin ID.
 
 2. Put only the two stable aliases into the global
    `~/.config/opencode/opencode.jsonc` under `providers.openai.models`:

@@ -19,7 +19,7 @@ root `model` and every `agents.<role>.model` stay on
 - Fail-closed filter: the local plugin disables every OpenAI model that is not
   on the allowlist, including models published later. No `disabled: true`
   denylist in `opencode.jsonc` is needed or maintained. Template (plugin plus
-  its installation README): `templates/openai-allowlist/`.
+  its installation README): `.agents/plugins/openai-allowlist/`.
 - White/blacklist are both one-line edits in the plugin (see Anleitung below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
@@ -47,13 +47,19 @@ circulates is **not** effective in V2: with a whitelist in the global config,
 ## Anleitung — installation and day-to-day changes
 
 The full step-by-step guide, config snippet and troubleshooting live in
-`templates/openai-allowlist/README.md`. In short:
+`.agents/plugins/openai-allowlist/README.md`. In short:
 
-1. Copy the **whole directory** `templates/openai-allowlist/` to
-   `~/.config/opencode/plugins/openai-allowlist/` (contents, no symlink).
-   Direct `.ts` files and immediate directories there are auto-discovered — no
-   `plugins` entry in `opencode.jsonc`. Remove any older
-   `openai-allowlist.ts` direct file so the ID is not registered twice.
+1. Add the repo plugin directory to the global `plugins` array (absolute path,
+   adjusted per device), so updates arrive with `git pull`:
+
+   ```jsonc
+   "plugins": [
+     "/Users/<user>/dev/agents-skills/.agents/plugins/openai-allowlist"
+   ]
+   ```
+
+   Remove any older machine copy under `~/.config/opencode/plugins/` so the ID
+   is not registered twice. Configured local paths must be directories.
 2. Put only the two 272k aliases in `providers.openai.models` (see README).
 3. `opencode service restart` — a plain `reload` can report a stale catalog.
 
@@ -83,10 +89,10 @@ in the config. That is the fail-closed proof.
 > `opencode.jsonc`, each with `limit.context` and `limit.input` = 272000, and no
 > other model entries. Keep `settings.reasoningEffort: xhigh` on Luna — a model
 > setting, not a variant (the standing `variants: none` rule still holds).
-> Copy the whole `openai-allowlist` template directory from skill
-> `update-models` (`templates/openai-allowlist/`, with its README) to
-> `~/.config/opencode/plugins/openai-allowlist/` — contents, not a symlink,
-> and remove any older direct `openai-allowlist.ts`. Its `ALLOWED` set holds
+> Point the global `plugins` array at the repo directory
+> `<agents-skills>/.agents/plugins/openai-allowlist` (absolute path, no copy or
+> symlink), remove any older machine copy, and read its README for install and
+> operation. Its `ALLOWED` set holds
 > the two alias IDs (whitelist; empty = blacklist mode, DENIED hides
 > individual IDs), and it disables every OpenAI model not allowed, including
 > future ones.
