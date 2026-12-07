@@ -93,9 +93,9 @@ opencode api get /api/model | jq -r '
   [.id, (.enabled|tostring), (.modelID), (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: exactly two rows — `luna-latest-272 gpt-6-luna 272000` and
-`terra-latest-272 gpt-6.1-terra 272000` — despite **no** `disabled` entries in
-the config. That is the fail-closed proof.
+Expected: exactly two rows — `luna-latest-272 true gpt-6-luna 272000` and
+`terra-latest-272 true gpt-6.1-terra 272000` — despite **no** `disabled` entries
+in the config. That is the fail-closed proof.
 
 ## Paste-ready prompt for a fresh device
 
@@ -103,7 +103,9 @@ the config. That is the fail-closed proof.
 > aliases `luna-latest-272` (`modelID: gpt-6-luna`) and `terra-latest-272`
 > (`modelID: gpt-6.1-terra`) under `providers.openai.models` in the global
 > `opencode.jsonc`, each with `limit.context` and `limit.input` = 272000, and no
-> other model entries. Copy the `openai-allowlist` plugin template from skill
+> other model entries. Keep `settings.reasoningEffort: xhigh` on Luna — a model
+> setting, not a variant (the standing `variants: none` rule still holds).
+> Copy the `openai-allowlist` plugin template from skill
 > `update-models` (`templates/openai-allowlist-plugin.ts`) to
 > `~/.config/opencode/plugins/openai-allowlist.ts`: its ALLOWED set holds the
 > two alias IDs (whitelist; empty = blacklist mode, DENIED hides individual
