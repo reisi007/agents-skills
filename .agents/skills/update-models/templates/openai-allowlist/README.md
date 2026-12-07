@@ -1,0 +1,76 @@
+# openai-allowlist — installation and operation
+
+A local OpenCode V2 plugin that keeps the OpenAI picker **fail-closed**: only
+the explicitly allowed aliases stay selectable; every other model — including
+models published later — is disabled. No `disabled: true` denylist in
+`opencode.jsonc` is needed.
+
+## Install (every device)
+
+1. Copy **this whole directory** to
+   `~/.config/opencode/plugins/openai-allowlist/`, so the machine has:
+
+   ```text
+   ~/.config/opencode/plugins/openai-allowlist/
+   ├── index.ts        ← the plugin
+   └── README.md       ← this file
+   ```
+
+   Copy the contents — do **not** symlink the repo directory. Direct `.ts`
+   files and immediate package directories under `~/.config/opencode/plugins/`
+   are auto-discovered; no `plugins` entry in `opencode.jsonc` is needed.
+   Do not leave an older `~/.config/opencode/plugins/openai-allowlist.ts`
+   beside the directory: both would register the same plugin ID.
+
+2. Put only the two stable aliases into the global
+   `~/.config/opencode/opencode.jsonc` under `providers.openai.models`:
+
+   ```jsonc
+   "luna-latest-272": {
+     "modelID": "gpt-6-luna",
+     "name": "Luna latest (272k)",
+     "limit": { "context": 272000, "input": 272000 },
+     "settings": { "reasoningEffort": "xhigh" }
+   },
+   "terra-latest-272": {
+     "modelID": "gpt-6.1-terra",
+     "name": "Terra latest (272k)",
+     "limit": { "context": 272000, "input": 272000 }
+   }
+   ```
+
+3. Restart the service — a plain `reload` can report a stale catalog:
+
+   ```sh
+   opencode service restart
+   ```
+
+4. Verify:
+
+   ```sh
+   opencode plugin list          # openai-allowlist / local
+   opencode api get /api/model | jq -r '
+     .data[] | select(.providerID=="openai") |
+     [.id, (.enabled|tostring), (.modelID), (.limit.context|tostring)] | @tsv'
+   ```
+
+   Expected: exactly `luna-latest-272 true gpt-6-luna 272000` and
+   `terra-latest-272 true gpt-6.1-terra 272000`.
+
+## Operation
+
+- **Forwarding target** — the alias IDs are stable. To move `luna-latest-272`
+  to a newer model, change only `modelID` in `opencode.jsonc`; it must be a real
+  model ID registered with OpenAI. Cap, plugin, prompt and role assignments stay.
+- **Whitelist** — `ALLOWED` in `index.ts` holds the alias IDs. Everything not
+  listed is disabled, including future models. Add an alias there when you add
+  one to the config.
+- **Blacklist** — set `ALLOWED` to `new Set([])` (allow-all) and list the IDs to
+  hide in `DENIED`. `DENIED` also wins in whitelist mode, e.g. to park one alias.
+- **Upgrade check** — re-run step 4 after every OpenCode upgrade or catalog
+  change: a plugin API change can silently break a transform. `editor.remove()`
+  is a silent no-op for config-listed models (issue #63100); this plugin uses
+  `enabled = false`.
+
+Roles are intentionally untouched: root, `plan`, `build`, `general` and
+`explore` stay on `opencode-go/hy4-flash-300k`.

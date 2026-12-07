@@ -18,8 +18,8 @@ root `model` and every `agents.<role>.model` stay on
   Alias, not variant, not plugin, downward only — see `references/context-caps.md`.
 - Fail-closed filter: the local plugin disables every OpenAI model that is not
   on the allowlist, including models published later. No `disabled: true`
-  denylist in `opencode.jsonc` is needed or maintained. Template:
-  `templates/openai-allowlist-plugin.ts`.
+  denylist in `opencode.jsonc` is needed or maintained. Template (plugin plus
+  its installation README): `templates/openai-allowlist/`.
 - White/blacklist are both one-line edits in the plugin (see Anleitung below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
@@ -46,43 +46,21 @@ circulates is **not** effective in V2: with a whitelist in the global config,
 
 ## Anleitung — installation and day-to-day changes
 
-1. Copy `templates/openai-allowlist-plugin.ts` to
-   `~/.config/opencode/plugins/openai-allowlist.ts`. Direct `.ts` files there are
-   auto-discovered; no `plugins` entry in config is needed.
-2. Add only the two aliases to `~/.config/opencode/opencode.jsonc`:
+The full step-by-step guide, config snippet and troubleshooting live in
+`templates/openai-allowlist/README.md`. In short:
 
-```jsonc
-"openai": {
-  "models": {
-    "luna-latest-272": {
-      "modelID": "gpt-6-luna",
-      "name": "Luna latest (272k)",
-      "limit": { "context": 272000, "input": 272000 },
-      "settings": { "reasoningEffort": "xhigh" }
-    },
-    "terra-latest-272": {
-      "modelID": "gpt-6.1-terra",
-      "name": "Terra latest (272k)",
-      "limit": { "context": 272000, "input": 272000 }
-    }
-  }
-}
-```
+1. Copy the **whole directory** `templates/openai-allowlist/` to
+   `~/.config/opencode/plugins/openai-allowlist/` (contents, no symlink).
+   Direct `.ts` files and immediate directories there are auto-discovered — no
+   `plugins` entry in `opencode.jsonc`. Remove any older
+   `openai-allowlist.ts` direct file so the ID is not registered twice.
+2. Put only the two 272k aliases in `providers.openai.models` (see README).
+3. `opencode service restart` — a plain `reload` can report a stale catalog.
 
-3. `opencode service restart`. A plain `reload` can report a stale catalog; the
-   restart is what proves the transform is active (it interrupts the session).
-
-**Forwarding target** — to move `luna-latest-272` to a newer OpenAI model,
-change only `modelID` in the config (`gpt-6-luna` → new registered ID). The
-alias name, the cap, the plugin and all role assignments stay as they are.
-
-**Whitelist** — keep `ALLOWED` in the plugin file set to the alias IDs; add an
-alias there when introducing one, remove one to park it. Everything unlisted
-(including future models) is disabled automatically.
-
-**Blacklist** — set `ALLOWED` to an empty set (`new Set([])`) for allow-all
-mode, then list the IDs to hide in `DENIED` (also works to park a single alias
-while in whitelist mode). `DENIED` always wins over `ALLOWED`.
+**Forwarding** = change only `modelID` in the config to a newer real OpenAI
+model ID; alias names, cap, plugin and role assignments stay. **Whitelist** =
+`ALLOWED` in `index.ts` holds the alias IDs. **Blacklist** = `ALLOWED` empty
+(`new Set([])`) plus IDs in `DENIED`; `DENIED` wins in both modes.
 
 ## Verify
 
@@ -105,11 +83,13 @@ in the config. That is the fail-closed proof.
 > `opencode.jsonc`, each with `limit.context` and `limit.input` = 272000, and no
 > other model entries. Keep `settings.reasoningEffort: xhigh` on Luna — a model
 > setting, not a variant (the standing `variants: none` rule still holds).
-> Copy the `openai-allowlist` plugin template from skill
-> `update-models` (`templates/openai-allowlist-plugin.ts`) to
-> `~/.config/opencode/plugins/openai-allowlist.ts`: its ALLOWED set holds the
-> two alias IDs (whitelist; empty = blacklist mode, DENIED hides individual
-> IDs), and it disables every OpenAI model not allowed, including future ones.
+> Copy the whole `openai-allowlist` template directory from skill
+> `update-models` (`templates/openai-allowlist/`, with its README) to
+> `~/.config/opencode/plugins/openai-allowlist/` — contents, not a symlink,
+> and remove any older direct `openai-allowlist.ts`. Its `ALLOWED` set holds
+> the two alias IDs (whitelist; empty = blacklist mode, DENIED hides
+> individual IDs), and it disables every OpenAI model not allowed, including
+> future ones.
 > Do not touch any role assignment — root, plan, build, general and explore
 > stay on `opencode-go/hy4-flash-300k`. Record the rule in
 > `model-preferences.md` (`openaiProvider`), restart the service, and confirm

@@ -162,8 +162,9 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   `references/context-caps.md` (load it by exact ID). Apply the standing OpenAI
   picker allowlist on **every** device too — the stable `luna-latest-272` /
   `terra-latest-272` aliases forward to the real OpenAI models; a local
-  `openai-allowlist` plugin copied from `update-models/templates/` disables all
-  other/future models (not a denylist: V2 has no native allowlist); the rule is in
+  `openai-allowlist` plugin copied from `update-models/templates/openai-allowlist/`
+  (with its README) disables all other/future models (not a denylist: V2 has no
+  native allowlist); the rule is in
   `model-preferences.md` (`openaiProvider`), with snippet, verification and a
   paste-ready prompt in `update-models/references/provider-allowlist.md` (load
   `update-models` by exact ID). Bootstrap work
@@ -252,7 +253,7 @@ setup if the source moved under you:
 | `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. The question rule (from `ask.md`) sits in the global `~/.config/opencode/AGENTS.md` as a deliberate short form, **not** a verbatim copy: a wording diff against `ask.md` is **not** drift, and re-expanding the short form to match the source is the mistake this row prevents. `build-verify.md` has no inline copy |
 | `.agents/skills/*` (new skill) | nothing to wire (the dir is already registered) — but verify the skill resolves in a fresh session |
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
-| `update-models/templates/openai-allowlist-plugin.ts` (new, changed) | re-copy the contents to `~/.config/opencode/plugins/openai-allowlist.ts` (no symlink), then `opencode service restart`; verify `opencode plugin list` shows `openai-allowlist` and `/api/model` shows exactly the two 272k aliases |
+| `update-models/templates/openai-allowlist/*` (new, changed) | re-copy the **whole directory** to `~/.config/opencode/plugins/openai-allowlist/` (no symlink), remove any older direct `openai-allowlist.ts`, then `opencode service restart`; verify `opencode plugin list` shows `openai-allowlist` and `/api/model` shows exactly the two 272k aliases |
 | `agent-config/SKILL.md` (§2/§2a/§3) | `skills` paths, the global `AGENTS.md` inline, or MCP wiring may have changed — apply locally |
 | `.githooks/*`, README setup section | re-run the changed step (hook path, clone URL, install command) — **`.githooks/` no longer exists in this repo** (skills/docs/helper scripts, hook removed 2026-10-08): nothing to re-run, and do not re-create it |
 | none of the above | nothing to do |

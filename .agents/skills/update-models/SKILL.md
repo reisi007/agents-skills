@@ -159,7 +159,8 @@ the stable aliases `luna-latest-272` / `terra-latest-272` (forwarding via
 `modelID` to the real OpenAI models), with all other/future models disabled by
 the plugin and roles untouched. Template, config snippet, white/blacklist
 recipe, verification and a prompt for new devices live in
-`references/provider-allowlist.md` (`templates/openai-allowlist-plugin.ts`).
+`references/provider-allowlist.md` (`templates/openai-allowlist/`, including its
+installation README).
 Re-verify after every OpenCode upgrade.
 
 ## Applying changes (only when the user asks)
