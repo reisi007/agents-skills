@@ -9,7 +9,7 @@ import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const PLUGIN_DIR = join(ROOT, '.agents', 'skills', 'update-models', 'templates', 'openai-allowlist');
+const PLUGIN_DIR = join(ROOT, '.agents', 'plugins', 'openai-allowlist');
 
 const fail = (msg) => {
   console.error(`plugin-budget: ${msg}`);
