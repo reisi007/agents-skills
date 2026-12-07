@@ -7,6 +7,8 @@ rendering the HTML site.
 
 ## ocgo-pricing (OpenCode Go + Default) — `opencode-go/<slug>` and `opencode/<slug>` IDs
 
+Example commands — substitute the model ID you are checking where the snippet uses one:
+
 ```
 RAW=https://ocgo-pricing.all-the.rest
 

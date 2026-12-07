@@ -75,7 +75,10 @@ row. A single-row model uses its sole rate; if a multi-row model's tier cannot b
 mapped, treat it as unknown. Apply `maxEffectiveInputPerMTok` to the applicable row's
 **paid** effective input, never to `full`. For output, cache, or request-cost
 comparisons, use that same applicable row and calculate the corresponding metric; do
-not infer it from the input rate.
+not infer it from the input rate. For a stable worker workload the repo plugin's
+time-aware aliases handle the window switch (timing from runtime model data,
+config fallback, no built-in default), so do not recommend a manual model swap
+for that case; see the hidden `repo-plugins` skill (load by exact ID).
 
 When workload time/tier is unknown, calculate each listed tier's paid effective
 input and use the **highest** as the conservative worst-case value for both model

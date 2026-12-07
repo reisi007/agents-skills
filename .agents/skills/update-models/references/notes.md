@@ -52,11 +52,12 @@ only privacy signal that may still drive a decision is `privacy.validUntil`
   lowers the effective price — a good KEEP reason for that plan; read the
   event's plan-scoped `plans[]` entry and never apply another plan's numbers.
   Measured 2026-10-25: a decision
-  run read DeepSeek V4.1 Flash's `usage.go = 80` as consumption and called it the
-  more expensive model; against GPT-6 Luna (`usage.go = 15`) the real effective
-  input price is **$0.0187 vs $0.0667** per MTok (Go, paid basis, off-peak) and
-  ~173k vs ~20k requests/month. The list prices ($0.15 vs $0.10) point the other
-  way — under a subscription, list price is the wrong ranking metric.
+  run read one model's `usage.go = 80` as consumption and called it the more
+  expensive model; against the comparison model (`usage.go = 15`) the real
+  effective input price is **$0.0187 vs $0.0667** per MTok (Go, paid basis,
+  off-peak) and ~173k vs ~20k requests/month. The list prices ($0.15 vs $0.10)
+  point the other way — under a subscription, list price is the wrong ranking
+  metric.
 - **Price drift.** A price increase means checking siblings for a cheaper
   alternative.
 - **Staleness.** A role whose `// updated:` comment predates the latest
@@ -65,10 +66,10 @@ only privacy signal that may still drive a decision is `privacy.validUntil`
 ## Reasoning variants — history (do not re-apply)
 
 `variant` is its own `AgentConfig` field, a sibling of `model` — **never** a
-`#max` suffix on the model string. `"opencode-go/space-bunny-free#max"` is the
-syntax for the *per-call* `model` override of a `subagent` tool call, not a
-config field; in `opencode.jsonc` it is a model id that does not exist, so it
-silently resolves to nothing. Proven against the SDK type: `AgentConfig` has
+`#max` suffix on the model string. Such a suffix belongs to the *per-call*
+`model` override syntax of a `subagent` tool call, not to a config field; in
+`opencode.jsonc` it is a model id that does not exist, so it silently resolves to
+nothing. Proven against the SDK type: `AgentConfig` has
 `variant?: string` on its own line (`@opencode-ai/sdk` `types.gen.d.ts`).
 Not every model has variants — check the `models` tool (`query` +
 `all: true`) rather than the shell, since `opencode models` prints flat ids

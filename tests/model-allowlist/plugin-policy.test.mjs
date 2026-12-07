@@ -68,6 +68,7 @@ const MODELS = [
 ];
 
 test("config.json: one openai policy with two aliases and 272000 caps", () => {
+  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker"]);
   assert.deepEqual(Object.keys(CONFIG.policies), ["openai"]);
   const policy = CONFIG.policies.openai;
   assert.deepEqual(policy.enabled, ["luna-latest-272", "terra-latest-272"]);
@@ -76,7 +77,9 @@ test("config.json: one openai policy with two aliases and 272000 caps", () => {
     "luna-latest-272": { context: 272000, input: 272000 },
     "terra-latest-272": { context: 272000, input: 272000 },
   });
-  assert.ok(!JSON.stringify(CONFIG).includes("opencode-go"));
+  // The worker targets live under the separate top-level `worker` key, not in
+  // any policy: applyPolicy still leaves every opencode-go model untouched.
+  assert.ok(!JSON.stringify(CONFIG.policies).includes("opencode-go"));
 });
 
 test("isSelectable: whitelist, blacklist and disabled-wins on plain model IDs", () => {
