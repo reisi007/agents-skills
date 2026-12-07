@@ -151,6 +151,17 @@ smaller one, a single cap for all agents is allowed when the user asks for one
 default, and a main agent that must also serve as a subagent keeps `mode: all`.
 Downward only; a context cap is an alias, not a model variant.
 
+**Provider allowlist.** V2 has no native model allowlist: a config-only
+`disabled: true` denylist lets new catalog models back in. A fail-closed picker
+needs a local plugin (`ctx.model.transform` + `editor.update(..., draft.enabled =
+false)`, not `editor.remove()` — issue #63100). The standing OpenAI rule uses
+the stable aliases `luna-latest-272` / `terra-latest-272` (forwarding via
+`modelID` to the real OpenAI models), with all other/future models disabled by
+the plugin and roles untouched. Template, config snippet, white/blacklist
+recipe, verification and a prompt for new devices live in
+`references/provider-allowlist.md` (`templates/openai-allowlist-plugin.ts`).
+Re-verify after every OpenCode upgrade.
+
 ## Applying changes (only when the user asks)
 
 Update the root `model` and/or the matching `agents.<role>.model` line(s) the user
