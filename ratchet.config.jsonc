@@ -11,9 +11,10 @@
   {
     "name": "agents-skills",
     "tiers": {
-      // Nine rules run in the only tier of this repository: the six of the
-      // `agent-rules` preset and the three of the skill budget.  The floor keeps
-      // a clean checkout from passing vacuously if a rule is removed.
+      // Eleven rules run in the only tier of this repository: the six of the
+      // `agent-rules` preset, the three of the skill budget and the two of the
+      // local-plugin template.  The floor keeps a clean checkout from passing
+      // vacuously if a rule is removed.
       "fast": { "floor": 9 }
     },
     "rules": {
