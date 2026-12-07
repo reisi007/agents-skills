@@ -11,10 +11,11 @@
   {
     "name": "agents-skills",
     "tiers": {
-      // Nine rules run in the only tier of this repository: the six of the
-      // `agent-rules` preset and the three of the skill budget.  The floor keeps
-      // a clean checkout from passing vacuously if a rule is removed.
-      "fast": { "floor": 9 }
+      // Eleven rules run in the only tier of this repository: the six of the
+      // `agent-rules` preset, the three of the skill budget and the two of the
+      // local-plugin template.  The floor keeps a clean checkout from passing
+      // vacuously if a rule is removed.
+      "fast": { "floor": 11 }
     },
     "rules": {
       "advertised-skills": {
@@ -56,6 +57,28 @@
         "baseline": "fixed",
         "description": "counts the commits of the history whose message has no `Verify:` line; a project with tagged releases narrows the window with `since`",
         "count": { "agent_rule": "unverified-commits" }
+      },
+      // Repo-loaded plugin quality: both are constant ceilings (not ratchets),
+      // so a deliberately larger plugin must raise the baseline.
+      "plugin-files": {
+        "class": "surface of the repo-loaded plugin directory",
+        "incident": "prevention: the directory loads in every session from the versioned repo; untracked extras multiply what sessions load and reviewers read",
+        "unit": "files",
+        "direction": "ceiling",
+        "baseline": "fixed",
+        "tier": "fast",
+        "description": "regular files under .agents/plugins/model-allowlist/, counted recursively; index.ts and its README are the intended minimum",
+        "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-files"] }
+      },
+      "plugin-file-max-lines": {
+        "class": "context cost of the repo-loaded plugin code",
+        "incident": "prevention: a plugin is read in full when installed or reviewed; one oversized source file hides changes and burns context",
+        "unit": "lines",
+        "direction": "ceiling",
+        "baseline": "fixed",
+        "tier": "fast",
+        "description": "longest single file under .agents/plugins/model-allowlist/ in wc -l semantics; ceiling 400 lines per file",
+        "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-file-max-lines"] }
       }
     }
   }

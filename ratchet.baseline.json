@@ -16,6 +16,14 @@
     "plan-status-line": {
       "value": 0
     },
+    "plugin-file-max-lines": {
+      "value": 400,
+      "reason": "Constant 400-line ceiling for local-plugin files (index.ts and README): deliberate quality budget, reviewed in README"
+    },
+    "plugin-files": {
+      "value": 4,
+      "reason": "Constant ceiling of four files for the repo-loaded plugin directory (index.ts, README + one helper each)"
+    },
     "rule-file-max-lines": {
       "value": 80
     },
