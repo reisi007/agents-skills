@@ -239,10 +239,12 @@ is keyed by a normalized model slug; each value carries a `peak` definition:
 2. Look up that key in `peakRules`. No key match means **no rule**.
 3. Only UTC rules with at least one valid day and window are accepted; other
    timezones or malformed entries are ignored (no switch, fail-closed).
-4. Convert inclusive hour pairs to minute ranges: `[1,4]` covers 01:00 through
-   **04:59**, ending at 05:00. `minutesBefore` is subtracted from the window
-   start (15 → 00:45), so the plugin switches early and stays on the peak-safe
-   target until the window ends. Day numbers are `getUTCDay()` values (0 = Sun).
+4. Convert hour pairs to `[start, end)` minute ranges: `[1,4]` covers 01:00 up
+   to but **not including 04:00**, and `[6,10]` ends at 10:00 — matching the
+   source document and the price tracker, which both treat `end` as exclusive.
+   `minutesBefore` is subtracted from the window start (15 → 00:45), so the
+   plugin switches early and stays on the peak-safe target until the window
+   ends. Day numbers are `getUTCDay()` values (0 = Sun).
 
 There are no DeepSeek-specific keys, times or names in the plugin code; the
 shipped target pair above is just configuration data. Changing a target to any

@@ -108,8 +108,9 @@ function normalizeDays(days) {
   return unique.length ? unique : undefined
 }
 
-// Inclusive UTC hour pairs ([1,4] = 01:00-04:59) become [startMin, endMin)
-// minute pairs, with the configurable leading buffer subtracted at use time.
+// UTC hour pairs ([1,4] = 01:00-04:00) become [startMin, endMin) minute pairs:
+// the source document and the price tracker both treat `end` as exclusive.
+// The configurable leading buffer is subtracted at use time.
 function normalizeWindows(hours, minutesBefore) {
   if (!Array.isArray(hours) || hours.length === 0) return undefined
   const windows = []
@@ -117,8 +118,8 @@ function normalizeWindows(hours, minutesBefore) {
     if (!Array.isArray(pair) || pair.length !== 2) return undefined
     const [start, end] = pair
     if (!Number.isInteger(start) || !Number.isInteger(end)) return undefined
-    if (start < 0 || end > 23 || start > end) return undefined
-    windows.push([start * 60, (end + 1) * 60])
+    if (start < 0 || end > 24 || start >= end) return undefined
+    windows.push([start * 60, end * 60])
   }
   const before = Number.isFinite(minutesBefore) && minutesBefore >= 0 ? minutesBefore : 0
   return { windows, minutesBefore: before }
@@ -166,11 +167,12 @@ export function resolveSchedule(runtimeDocument, workerConfig) {
   ) ?? scheduleFromConfig(workerConfig)
 }
 
-// True when the UTC instant is inside a rule day and an inclusive window, or
-// inside the leading buffer of one. Buffer starts are compared on whole
-// minutes, so a 15-minute buffer before 01:00 starts at exactly 00:45. A
-// window starting at midnight clamps its buffer at 00:00: it must not wrap
-// back into the previous day.
+// True when the UTC instant is inside a rule day and a [start, end) window, or
+// inside the leading buffer of one. The window end is exclusive (`end` hour
+// belongs to off-peak), matching the source document. Buffer starts are
+// compared on whole minutes, so a 15-minute buffer before 01:00 starts at
+// exactly 00:45. A window starting at midnight clamps its buffer at 00:00: it
+// must not wrap back into the previous day.
 export function isPeakSafe(dateUtc, schedule) {
   if (!schedule?.days.includes(dateUtc.getUTCDay())) return false
   const minute = dateUtc.getUTCHours() * 60 + dateUtc.getUTCMinutes()

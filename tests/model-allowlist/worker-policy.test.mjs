@@ -175,7 +175,7 @@ test("parsePeakRules reads a generic peakRules map by normalized target ID", () 
   assert.deepEqual(SCHEDULE, {
     timezone: "UTC",
     days: [1, 2, 3, 4, 5],
-    windows: [[60, 300], [360, 660]],
+    windows: [[60, 240], [360, 600]],
     minutesBefore: 15,
   });
   // No product key is hardcoded: any target mapping to any rule works.
@@ -183,7 +183,7 @@ test("parsePeakRules reads a generic peakRules map by normalized target ID", () 
   assert.deepEqual(parsePeakRules(RUNTIME, TARGET, "alternate", 0), {
     timezone: "UTC",
     days: [0, 6],
-    windows: [[540, 780]],
+    windows: [[540, 720]],
     minutesBefore: 0,
   });
   assert.equal(parsePeakRules(RUNTIME, TARGET, undefined).minutesBefore, 0); // no buffer by default
@@ -208,6 +208,29 @@ test("parsePeakRules reads a generic peakRules map by normalized target ID", () 
     ),
     undefined,
   );
+  // `[start, end)` allows end == 24 (full final hour) and rejects empty or
+  // inverted pairs.
+  assert.deepEqual(
+    parsePeakRules(
+      { peakRules: { acmev9flash: { timezone: "UTC", peak: { days: [1], windowsUtc: [[23, 24]] } } } },
+      TARGET,
+      undefined,
+      0,
+    ),
+    { timezone: "UTC", days: [1], windows: [[1380, 1440]], minutesBefore: 0 },
+  );
+  for (const invalid of [[[4, 4]], [[5, 4]]]) {
+    assert.equal(
+      parsePeakRules(
+        { peakRules: { acmev9flash: { timezone: "UTC", peak: { days: [1], windowsUtc: invalid } } } },
+        TARGET,
+        undefined,
+        0,
+      ),
+      undefined,
+      `rejects ${JSON.stringify(invalid[0])}`,
+    );
+  }
 });
 
 test("scheduleFromConfig is an optional fallback, absent in the shipped config", () => {
@@ -216,7 +239,7 @@ test("scheduleFromConfig is an optional fallback, absent in the shipped config",
   assert.deepEqual(scheduleFromConfig(FALLBACK_CONFIG.worker), {
     timezone: "UTC",
     days: [1, 2, 3, 4, 5],
-    windows: [[120, 240]],
+    windows: [[120, 180]],
     minutesBefore: 10,
   });
   assert.equal(scheduleFromConfig(configFor({ schedule: { timezone: "UTC" } }).worker), undefined);
@@ -232,20 +255,22 @@ test("resolveSchedule prefers runtime data, then config fallback, then nothing",
   );
 });
 
-test("isPeakSafe: inclusive hours, leading buffer and exact boundaries", () => {
+test("isPeakSafe: exclusive window end, leading buffer and exact boundaries", () => {
   const cases = [
     [utc(5, 0, 44), false, "Mon 00:44 before buffer"],
     [utc(5, 0, 44, 59), false, "Mon 00:44:59 before buffer"],
     [utc(5, 0, 45), true, "Mon 00:45 buffer starts"],
     [utc(5, 1, 0), true, "Mon 01:00 window starts"],
     [utc(5, 3, 59), true, "Mon 03:59 inside window"],
-    [utc(5, 4, 59), true, "Mon 04:59 last peak minute"],
-    [utc(5, 5, 0), false, "Mon 05:00 window ends"],
+    [utc(5, 4, 0), false, "Mon 04:00 window end is exclusive"],
+    [utc(5, 4, 59), false, "Mon 04:59 off-peak"],
+    [utc(5, 5, 0), false, "Mon 05:00 off-peak"],
     [utc(5, 5, 44), false, "Mon 05:44 before second buffer"],
     [utc(5, 5, 45), true, "Mon 05:45 second buffer"],
-    [utc(5, 10, 0), true, "Mon 10:00 inside window"],
-    [utc(5, 10, 59), true, "Mon 10:59 last peak minute"],
-    [utc(5, 11, 0), false, "Mon 11:00 second window ends"],
+    [utc(5, 9, 59), true, "Mon 09:59 last peak minute"],
+    [utc(5, 10, 0), false, "Mon 10:00 window end is exclusive"],
+    [utc(5, 10, 59), false, "Mon 10:59 off-peak"],
+    [utc(5, 11, 0), false, "Mon 11:00 off-peak"],
     [utc(9, 2, 0), true, "Fri 02:00"],
     [utc(10, 2, 0), false, "Sat 02:00 weekend"],
     [utc(11, 8, 0), false, "Sun 08:00 weekend"],
@@ -260,7 +285,7 @@ test("isPeakSafe: a midnight window's buffer is clamped, never wraps into the pr
   const midnight = {
     timezone: "UTC",
     days: [0, 1], // Sunday and Monday, so the wrap target is an allowed day
-    windows: [[0, 60]], // minute range 00:00-00:59 inclusive
+    windows: [[0, 60]], // minute range 00:00-00:59 (a direct minute range, not hour pairs)
     minutesBefore: 30,
   };
   assert.equal(isPeakSafe(utc(5, 0, 0), midnight), true, "Mon 00:00 is inside the window");
@@ -271,8 +296,9 @@ test("isPeakSafe: a midnight window's buffer is clamped, never wraps into the pr
 });
 
 test("isPeakSafe: exhaustive UTC minute sweep over one week", () => {
-  // Independent reference: weekdays, whole peak hours 1-4 and 6-10, plus the
-  // 15 minutes before each window. Hard-coded rather than calling the helper.
+  // Independent reference: weekdays, peak hours 01:00-03:59 and 06:00-09:59
+  // (end exclusive), plus the 15 minutes before each window. Hard-coded rather
+  // than calling the helper.
   for (let day = 5; day <= 11; day++) {
     for (let hour = 0; hour < 24; hour++) {
       for (let minute = 0; minute < 60; minute++) {
@@ -280,8 +306,8 @@ test("isPeakSafe: exhaustive UTC minute sweep over one week", () => {
         const weekday = day <= 9;
         const expected =
           weekday &&
-          ((absolute >= 45 && absolute < 300) ||
-            (absolute >= 345 && absolute < 660));
+          ((absolute >= 45 && absolute < 240) ||
+            (absolute >= 345 && absolute < 600));
         assert.equal(
           isPeakSafe(utc(day, hour, minute), SCHEDULE),
           expected,
@@ -591,7 +617,7 @@ test("index.ts fetches at setup, replays the aliases and clears its timer", asyn
     peakRules: {
       "deepseekv4.1flash": {
         timezone: "UTC",
-        peak: { days: [0, 1, 2, 3, 4, 5, 6], windowsUtc: [[0, 23]] },
+        peak: { days: [0, 1, 2, 3, 4, 5, 6], windowsUtc: [[0, 24]] },
         offPeak: { days: [], allDay: true },
       },
     },
