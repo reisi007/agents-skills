@@ -20,7 +20,7 @@ agents-skills/
 │   └── build-verify.md       ← push flow: pull, implement, commit, review the range, push
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
 ├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
-│   └── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and README
+│   └── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and time-aware worker aliases; README
 ├── .agents/gates/           ← canonical agent-rule gates: `count.sh` + `ratchet.fragment.jsonc` for every project
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration
@@ -39,6 +39,7 @@ agents-skills/
 │   ├── project-gates/       ← rollout of the canonical agent-rule gates into a project (fragment, baseline, hook, CI)
 │   ├── react-i18n/          ← German React+Vite UI with Lingui; extract/compile gate
 │   ├── ratchet-gates/       ← quality gates as ratchets: baselines that only move one way, fast/slow tiers, docs generated from data
+│   ├── repo-plugins/        ← hidden: repo-loaded plugin installation/config/verification incl. the time-aware worker aliases
 │   ├── security-review/     ← commissioned security review: enumerate surfaces, prove findings, close all in waves
 │   ├── skills-marker/  ← skills state per project (AGENTS.skills.md): which commit checked, which skills applied
 │   ├── tailscale-serve/     ← expose local dev server to the tailnet via `tailscale serve`
@@ -50,8 +51,8 @@ Rules reach a session through `AGENTS.md` inlining — the global config carries
 no `instructions` key.
 
 Hidden skills (`opencode/autoinvoke: false`, e.g. `agent-config`,
-`codegraph-project-setup`) are not advertised in a session's system prompt —
-load them by exact ID.
+`codegraph-project-setup`, `repo-plugins`) are not advertised in a session's
+system prompt — load them by exact ID.
 
 ## CI — the skill budget (ratchet)
 
@@ -96,6 +97,10 @@ git push
 ```
 
 No config change needed — the directory is already registered.
+
+Skill docs stay model-agnostic: concrete model IDs belong only in clearly
+labelled example blocks inside skills, never in prose or rule files (decision
+2026-12-07). Configuration and plugin docs may name the configured models.
 
 A new **hidden** skill costs nothing and needs no baseline move. A new
 **advertised** skill changes `advertised-skills` and both character budgets, so

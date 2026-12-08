@@ -8,5 +8,23 @@
         "terra-latest-272": { "context": 272000, "input": 272000 }
       }
     }
+  },
+  "worker": {
+    "timezone": "UTC",
+    "minutesBefore": 15,
+    "targets": {
+      "offPeak": "opencode-go/deepseek-v4.1-flash",
+      "peak": "opencode-go/hy4-flash"
+    },
+    "limit": { "context": 300000 },
+    "variants": {
+      "low": { "offPeak": "low", "peak": "none" },
+      "medium": { "offPeak": "high", "peak": "high" },
+      "high": { "offPeak": "max", "peak": "high" }
+    },
+    "defaultVariant": "medium",
+    "pollMs": 60000,
+    "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
+    "schedule": {}
   }
 }

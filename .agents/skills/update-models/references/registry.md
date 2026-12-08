@@ -26,9 +26,9 @@ and on `PATH` — call it as `opencode`.
 
 A "missing" model is often a prefix mistake — but note which direction. Older free
 models appeared only under `opencode/`, so searching `opencode-go/<slug>-free` found
-nothing. That is no longer true: free models (snapshot 2026-10-02:
-`space-bunny-free`, `longcat-2.5-preview-free`, `muse-spark-1.3-contributor-free` —
-re-check with `opencode models | grep -i free`) are listed under **both** prefixes.
+nothing. That is no longer true: free models (snapshot 2026-10-02 listed several
+such ids — re-check with `opencode models | grep -i free`) are listed under
+**both** prefixes.
 Never conclude "no such model" from one prefix alone — grep the family name and look
 at every row that comes back.
 
@@ -45,9 +45,8 @@ configured `opencode-go/<slug>` into an `opencode/<slug>` twin.
   a capability gap: the free twin of the configured model has the same context and
   the same price.
 - The **`opencode-go/`** namespace is the subscription one. Its price varies — free ids
-  have appeared under it too (e.g. `longcat-2.5-preview-free` once carried a
-  maintenance role) — so the namespace alone says nothing about price. Check the
-  registry, not the prefix.
+  have appeared under it too (one once carried a maintenance role) — so the
+  namespace alone says nothing about price. Check the registry, not the prefix.
 
 Price is frequently identical across the twins. The reason for the current
 `opencode-go-only` decision is the user decision of 2026-10-18 (one model family,
@@ -65,7 +64,7 @@ revive them, and do not treat a configured id in either namespace as a mistake t
 correct — the preferences file is the arbiter.
 
 Configured (snapshot 2026-10-19): the root `model` plus
-`agents.{plan,general,build,explore}.model`, all `opencode-go/minimax-m3.1-flash-free`
+`agents.{plan,general,build,explore}.model`, all on one `opencode-go/` free model
 ($0, 1M ctx, added 2026-10-19). `title`/`summary` have no per-role model and inherit
 the root. The model carries `[text,image,video]`.
 

@@ -6,9 +6,15 @@ drifts, and the prompt grows into room nothing needs. The cap is a **client-side
 budget** — the provider keeps accepting its full window, OpenCode compacts
 earlier and treats the smaller number as the limit.
 
+The 300,000 figure is the **target context length** for capped aliases, not a
+provider-enforced window; on OpenAI the target is 272,000 because beyond that
+the cost doubles.
+
 ## Mechanism
 
 Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
+
+Example — substitute the catalog models the config actually selects:
 
 ```jsonc
 "providers": {
@@ -29,21 +35,43 @@ Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
 }
 ```
 
-The global config selects `hy4-flash-300k` at **300,000** for the root default
-and all agents (`plan`, `build`, `general`, `explore`). The DeepSeek 300k alias
-is kept selectable but no role has picked it since 2026-12-01; its cap was raised
-from 250k on 2026-11-18. Both catalog windows stay selectable uncapped in
-`/models`.
+The global config selects its configured 300k alias at **300,000** for the root
+default and all agents (`plan`, `build`, `general`, `explore`). The other
+config-declared 300k alias is kept selectable but no role has picked it since
+2026-12-01; its cap was raised from 250k on 2026-11-18. Both catalog windows
+stay selectable uncapped in `/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
 `capabilities`, `cost`, `variants`, `compatibility`, `family`, `package` and every
 limit key it does not override (`output`) from the catalog model — verified on
-`opencode-go/deepseek-v4.1-flash` (1,000,000 context / 384,000 output) and
-`opencode-go/hy4-flash-free` (1,048,576 context / 65,536 output). Nothing else
-has to be repeated.
+two catalog models (1,000,000 context / 384,000 output and 1,048,576 context /
+65,536 output). Nothing else has to be repeated.
 
 A catalog model that also carries `limit.input` has a second cap: lower it in the
 same object when it exceeds the new context.
+
+## Time-aware worker alias
+
+`worker-300k` is a **plugin-owned** alias (issue #59): the same cap rule as
+above, but its forwarding `modelID` can change with the applicable peak/off-peak
+rule. `worker` is the uncapped twin. Both forward to the same target at any time;
+the windows come from runtime `peakRules` in the versioned model data, selected
+generically by mapping the configured off-peak target's ID to its rule key. An
+explicit `config.json` schedule is a fallback only; with neither runtime data nor
+an explicit schedule there is no switch and both keep one stable target. The
+leading buffer is a configurable policy parameter (shipped 15 minutes). Only
+`worker-300k` sets `limit.context: 300000`; neither uses a separate 300k catalog
+model or a `*-free` model. Targets and cap live in
+`.agents/plugins/model-allowlist/config.json` under `worker`, with the optional
+fallback schedule in `worker.schedule`; the aliases are
+created by that plugin's provider transform and must not be redeclared in
+global `opencode.jsonc`. This is alias forwarding, not a global model switch:
+root and all `agents.<role>.model` stay on the configured 300k alias.
+
+Cap and variant are different fields: these aliases also carry a configurable
+reasoning-effort variant map (`low`/`medium`/`high`, default `medium`) written
+into base `settings.reasoningEffort`; `limit.context` here is only the 300k
+budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
 
 ## Why not a variant, why not a plugin
 
@@ -66,18 +94,21 @@ same object when it exceeds the new context.
 - **Split:** main agents (`plan`, `build`) take the larger cap, subagents the
   smaller one; a subagent's task is narrow, its transcript should be too. A main
   agent that also serves as a subagent keeps `mode: all`. At equal caps the same
-  split can use a different model per role; all roles currently share the
-  `hy4-flash-300k` alias.
+  split can use a different model per role; all roles currently share the same
+  configured 300k alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two aliases are declared, one
-  is in use; a ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two 300k aliases are declared
+  in the global config; one is used by root and all roles, plus the plugin-owned
+  `worker-300k`; a ladder of every size is clutter.
 
 ## Alternative, and verify
 
 `compaction.buffer` (`"50%"` compacts at half the window) needs no alias, but it
 applies to every model and leaves `limit` untouched. Use the percentage for one
 shape of model, the alias when the choice must hold per session or per agent.
+
+Example — substitute the alias actually configured:
 
 ```sh
 opencode reload

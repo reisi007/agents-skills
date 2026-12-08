@@ -160,8 +160,8 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   config actually selects a reduced-window alias — main agents (`plan`, `build`)
   the larger cap, subagents the smaller one — per `update-models`,
   `references/context-caps.md` (load it by exact ID). Apply the standing OpenAI
-  picker allowlist on **every** device too — the stable `luna-latest-272` /
-  `terra-latest-272` aliases forward to the real OpenAI models; a local
+  picker allowlist on **every** device too — the two stable OpenAI aliases
+  forward to the real OpenAI models; a local
   `model-allowlist` plugin at `.agents/plugins/model-allowlist/` (with its
   README), loaded from the repo via the global `plugins` array so updates
   arrive with `git pull`, applies one policy per provider from `config.json`
@@ -171,7 +171,9 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   a denylist: V2 has no native allowlist); the rule is in
   `model-preferences.md` (`openaiProvider`), with snippet, verification and a
   paste-ready prompt in `update-models/references/provider-allowlist.md` (load
-  `update-models` by exact ID). Bootstrap work
+  `update-models` by exact ID). The hidden `repo-plugins` skill (load by exact
+   ID) covers repo-loaded plugin installation and the time-aware `worker` /
+   `worker-300k` aliases. Bootstrap work
   then loads `codegraph-project-setup` and `permissions` **by
   exact ID** (both are hidden, §7).
 - **New project:** follow `codegraph-project-setup` (init + hook + AGENTS.md +
@@ -216,7 +218,7 @@ footer and the `nach-verify` flag apply as in every other repo.
 
 ### Hidden skills — not advertised, loaded by exact ID
 
-18 situational skills carry `metadata.opencode/autoinvoke: false`: they are **not**
+20 situational skills carry `metadata.opencode/autoinvoke: false`: they are **not**
 in the model's advertised list, but stay registered and load by exact ID — pick
 them in the `/skills` list, type `@<id>` in a prompt, or call the `skill` tool with
 the exact ID. They are no longer exposed as `/<id>` slash commands by the skill
@@ -230,6 +232,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `ghcr-visibility` | job-level `container:` pull fails `unauthorized` / job dies exit 125 / package visibility |
 | `laravel` | Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint) |
 | `node-deps` | pnpm dependency policy: no pins, ranges + lockfile |
+| `playwright-demo-video` | hidden: promo clips from Playwright walkthroughs, isolated from the QA suites |
 | `playwright-parallel` | Playwright E2E parallelism: named locks, workers, shards instead of serial |
 | `project-gates` | rollout of the canonical agent-rule gates into a project (fragment, baseline, hook, CI) |
 | `react-i18n` | German React+Vite UI with Lingui; extract/compile gate |
@@ -243,6 +246,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `update-models` | stale model list, the models refresh/reload command, reviewing or updating the configured models, a model ID about to be written into `opencode.jsonc` (twin + capability gate) |
 | `github-ci-filters` | GitHub Actions `paths`/`paths-ignore` filters; docs-only commits triggering CI; a PR stuck on a pending check (branch-protection trap) |
 | `agent-config` | global OpenCode config: `opencode.jsonc`, MCP servers, `skills` array |
+| `repo-plugins` | installing, configuring, updating and verifying the repo-loaded OpenCode plugins, including the time-aware worker aliases |
 
 ## 8. After pull: setup drift check
 
@@ -257,7 +261,7 @@ setup if the source moved under you:
 | `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. The question rule (from `ask.md`) sits in the global `~/.config/opencode/AGENTS.md` as a deliberate short form, **not** a verbatim copy: a wording diff against `ask.md` is **not** drift, and re-expanding the short form to match the source is the mistake this row prevents. `build-verify.md` has no inline copy |
 | `.agents/skills/*` (new skill) | nothing to wire (the dir is already registered) — but verify the skill resolves in a fresh session |
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
-| `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows exactly the two 272k OpenAI aliases enabled and the opencode-go models unchanged |
+| `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows exactly the two 272k OpenAI aliases enabled and the opencode-go models unchanged; the hidden `repo-plugins` skill (exact ID) holds the full install, worker-alias and verification procedure |
 | `agent-config/SKILL.md` (§2/§2a/§3) | `skills` paths, the global `AGENTS.md` inline, or MCP wiring may have changed — apply locally |
 | `.githooks/*`, README setup section | re-run the changed step (hook path, clone URL, install command) — **`.githooks/` no longer exists in this repo** (skills/docs/helper scripts, hook removed 2026-10-08): nothing to re-run, and do not re-create it |
 | none of the above | nothing to do |

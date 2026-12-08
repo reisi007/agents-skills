@@ -58,3 +58,269 @@ export function applyPolicy(editor, config) {
     })
   }
 }
+
+// --- Time-aware worker aliases (issue #59) ---------------------------------
+//
+// Two stable aliases forward to ONE underlying model at any instant. When and
+// whether they switch is DATA: the runtime peakRules document is looked up by
+// a normalized target ID (or an optional config rule key override). No switch
+// times live here. Without an applicable rule — and without an explicit config
+// fallback — there is no switch and both aliases stay on the off-peak target.
+// The capped alias differs only by the client-side `limit.context` cap; it is
+// NOT a separate catalog model, and neither target is ever a free model.
+
+export const WORKER_ALIAS = "worker"
+export const WORKER_CAPPED_ALIAS = "worker-300k"
+
+// "provider/model" -> { providerID, modelID }. Fail closed on bad config.
+export function parseTarget(target) {
+  if (typeof target !== "string") throw new Error(`Invalid worker target: ${target}`)
+  const slash = target.indexOf("/")
+  if (slash <= 0 || slash === target.length - 1)
+    throw new Error(`Invalid worker target: ${target}`)
+  return { providerID: target.slice(0, slash), modelID: target.slice(slash + 1) }
+}
+
+// "provider/model" or bare key -> document lookup key: lowercase, drop the
+// provider prefix and punctuation, keep dots used by versioned slugs.
+function normalizeRuleKey(value) {
+  if (typeof value !== "string") return undefined
+  const slash = value.lastIndexOf("/")
+  const key = (slash >= 0 ? value.slice(slash + 1) : value)
+    .toLowerCase()
+    .replace(/[^a-z0-9.]/g, "")
+  return key || undefined
+}
+
+function isUtc(timezone) {
+  return typeof timezone === "string" && timezone.toUpperCase() === "UTC"
+}
+
+function normalizeDays(days) {
+  if (!Array.isArray(days)) return undefined
+  const unique = [...new Set(days.filter((d) => Number.isInteger(d) && d >= 0 && d <= 6))]
+  return unique.length ? unique : undefined
+}
+
+// Inclusive UTC hour pairs ([1,4] = 01:00-04:59) become [startMin, endMin)
+// minute pairs, with the configurable leading buffer subtracted at use time.
+function normalizeWindows(hours, minutesBefore) {
+  if (!Array.isArray(hours) || hours.length === 0) return undefined
+  const windows = []
+  for (const pair of hours) {
+    if (!Array.isArray(pair) || pair.length !== 2) return undefined
+    const [start, end] = pair
+    if (!Number.isInteger(start) || !Number.isInteger(end)) return undefined
+    if (start < 0 || end > 23 || start > end) return undefined
+    windows.push([start * 60, (end + 1) * 60])
+  }
+  const before = Number.isFinite(minutesBefore) && minutesBefore >= 0 ? minutesBefore : 0
+  return { windows, minutesBefore: before }
+}
+
+// Runtime-first schedule selection from a top-level `peakRules` map. The key
+// comes from the configured off-peak target, or from an optional generic
+// `worker.ruleKey` override. `minutesBefore` is a policy parameter passed in,
+// never a hardcoded switch time. Unusable/non-UTC rules are ignored.
+export function parsePeakRules(document, offPeakTarget, overrideKey, minutesBefore = 0) {
+  const rules = document?.peakRules
+  if (!rules || typeof rules !== "object" || Array.isArray(rules)) return undefined
+  const key = normalizeRuleKey(overrideKey ?? offPeakTarget)
+  if (!key || !Object.hasOwn(rules, key)) return undefined
+  const rule = rules[key]
+  if (!isUtc(rule?.timezone)) return undefined
+  const days = normalizeDays(rule.peak?.days)
+  const hours = normalizeWindows(rule.peak?.windowsUtc, minutesBefore)
+  if (!days || !hours) return undefined
+  return { timezone: "UTC", days, ...hours }
+}
+
+// Optional explicit fallback: `worker.schedule` = { timezone, days,
+// windowsUtc, minutesBefore? }. An empty/missing slot yields no schedule.
+export function scheduleFromConfig(workerConfig) {
+  const fallback = workerConfig?.schedule
+  if (!fallback || typeof fallback !== "object" || Array.isArray(fallback)) return undefined
+  if (!isUtc(fallback.timezone ?? workerConfig?.timezone)) return undefined
+  const days = normalizeDays(fallback.days)
+  const hours = normalizeWindows(
+    fallback.windowsUtc,
+    fallback.minutesBefore ?? workerConfig?.minutesBefore,
+  )
+  if (!days || !hours) return undefined
+  return { timezone: "UTC", days, ...hours }
+}
+
+// Runtime rule first, then the config fallback, then no schedule at all.
+export function resolveSchedule(runtimeDocument, workerConfig) {
+  return parsePeakRules(
+    runtimeDocument,
+    workerConfig?.targets?.offPeak,
+    workerConfig?.ruleKey,
+    workerConfig?.minutesBefore,
+  ) ?? scheduleFromConfig(workerConfig)
+}
+
+// True when the UTC instant is inside a rule day and an inclusive window, or
+// inside the leading buffer of one. Buffer starts are compared on whole
+// minutes, so a 15-minute buffer before 01:00 starts at exactly 00:45. A
+// window starting at midnight clamps its buffer at 00:00: it must not wrap
+// back into the previous day.
+export function isPeakSafe(dateUtc, schedule) {
+  if (!schedule?.days.includes(dateUtc.getUTCDay())) return false
+  const minute = dateUtc.getUTCHours() * 60 + dateUtc.getUTCMinutes()
+  const before = schedule.minutesBefore ?? 0
+  for (const [start, end] of schedule.windows) {
+    if (minute >= Math.max(0, start - before) && minute < end) return true
+  }
+  return false
+}
+
+// The configured "provider/model" target for an instant. With no schedule, or
+// outside peak, both aliases use the off-peak target. Free models are refused
+// in BOTH slots, even when the other slot is the one selected.
+export function workerTarget(dateUtc, workerConfig, schedule) {
+  const targets = workerConfig?.targets
+  if (!targets) throw new Error("Worker has no configured targets")
+  for (const target of [targets.offPeak, targets.peak]) {
+    if (typeof target === "string" && parseTarget(target).modelID.endsWith("-free"))
+      throw new Error(`Worker must never forward to a free model: ${target}`)
+  }
+  return isPeakSafe(dateUtc, schedule) ? targets.peak : targets.offPeak
+}
+
+// Both aliases carry the same forwarding modelID; only the capped one gets a
+// lower context budget. Kept separate from workerTarget so a plugin transform
+// can replay aliases from a mutable target snapshot without recomputing time.
+export function aliasesForTarget(config, target) {
+  const { providerID, modelID } = parseTarget(target)
+  if (modelID.endsWith("-free"))
+    throw new Error(`Worker must never forward to a free model: ${target}`)
+  return [
+    { providerID, aliasID: WORKER_ALIAS, modelID, limit: undefined },
+    {
+      providerID,
+      aliasID: WORKER_CAPPED_ALIAS,
+      modelID,
+      limit: { context: config.worker.limit.context },
+    },
+  ]
+}
+
+// Pure alias definitions for an instant, with an optional already-resolved
+// schedule (defaults to now, for plugin use).
+export function workerAliases(config, dateUtc = new Date(), schedule) {
+  return aliasesForTarget(config, workerTarget(dateUtc, config.worker, schedule))
+}
+
+// --- Reasoning variants for the worker aliases ------------------------------
+//
+// `worker.variants` is a generic target-slot -> effort map: its keys are STABLE
+// variant IDs and each value maps the two slots to a reasoning-effort string.
+// No effort value and no target-specific name is hardcoded here. Missing or
+// invalid entries are ignored, so a partial/legacy config never writes an
+// undefined or bogus effort into a catalog model.
+export const WORKER_VARIANT_IDS = ["low", "medium", "high"]
+
+// The selected target identifies the slot. Anything that is not the configured
+// peak target is off-peak, which is also the no-rule default.
+export function workerSlotForTarget(target, workerConfig) {
+  const peak = workerConfig?.targets?.peak
+  return typeof peak === "string" && typeof target === "string" && target === peak
+    ? "peak"
+    : "offPeak"
+}
+
+// A mapped effort is used only when it is a real, non-empty string.
+function mappedEffort(variants, id, slot) {
+  if (!variants || typeof variants !== "object" || Array.isArray(variants)) return undefined
+  if (!Object.hasOwn(variants, id)) return undefined
+  const entry = variants[id]
+  if (!entry || typeof entry !== "object" || Array.isArray(entry) || !Object.hasOwn(entry, slot))
+    return undefined
+  const effort = entry[slot]
+  return typeof effort === "string" && effort.trim() !== "" ? effort : undefined
+}
+
+// Stable variant entries for one slot: the IDs never change when the target
+// switches, only settings.reasoningEffort does. Undefined when there is no
+// usable map, so a legacy config keeps whatever variants the catalog provides.
+export function workerVariantsForSlot(workerConfig, slot) {
+  const variants = workerConfig?.variants
+  if (!variants || typeof variants !== "object" || Array.isArray(variants)) return undefined
+  const result = []
+  for (const id of WORKER_VARIANT_IDS) {
+    const effort = mappedEffort(variants, id, slot)
+    if (effort !== undefined) result.push({ id, settings: { reasoningEffort: effort } })
+  }
+  return result.length ? result : undefined
+}
+
+// The default is applied to the alias BASE settings: core resolves a variant
+// ID literally named "default" to "no variant" before looking up model.variants,
+// so a variant with that ID could never carry settings.
+export function defaultEffortForSlot(workerConfig, slot) {
+  const id = workerConfig?.defaultVariant
+  if (typeof id !== "string") return undefined
+  return mappedEffort(workerConfig?.variants, id, slot)
+}
+
+// The editor body called from ctx.provider.transform. It copies the target's
+// catalog definition so the alias inherits capabilities/cost, then sets the
+// forwarding modelID, the capped alias's limit.context, the stable variant list
+// and the default reasoning effort in base settings (there is no usable
+// "default" variant ID upstream). Core's editor.models.update resets
+// id/providerID to the alias afterwards.
+export function applyWorkerAliases(editor, config, target) {
+  const aliases = aliasesForTarget(config, target)
+  const providerID = aliases[0].providerID
+  const record = editor.list().find((p) => p.provider?.id === providerID)
+  const slot = workerSlotForTarget(target, config.worker)
+  const variants = workerVariantsForSlot(config.worker, slot)
+  const defaultEffort = defaultEffortForSlot(config.worker, slot)
+  for (const alias of aliases) {
+    const base = record?.models?.get(alias.modelID)
+    editor.models.update(alias.providerID, alias.aliasID, (draft) => {
+      if (base) Object.assign(draft, structuredClone(base))
+      draft.modelID = alias.modelID
+      if (alias.limit) draft.limit = { ...draft.limit, ...alias.limit }
+      if (variants) draft.variants = structuredClone(variants)
+      if (defaultEffort !== undefined)
+        draft.settings = { ...draft.settings, reasoningEffort: defaultEffort }
+    })
+  }
+}
+
+// Offline-testable runtime loop. The fetcher is injected; the plugin supplies
+// a bounded global fetch. A failed fetch keeps the last known rule; a
+// successful document with no applicable rule clears it (no switch, except
+// for an explicit config fallback). `changed` drives plugin reloads.
+export function createWorkerRuntime({ config, fetchJson, now = () => new Date() }) {
+  let schedule
+  let currentTarget = workerTarget(now(), config.worker, undefined)
+  return {
+    get schedule() {
+      return schedule
+    },
+    get target() {
+      return currentTarget
+    },
+    async refresh() {
+      let document
+      try {
+        document = await fetchJson(config.worker.rulesUrl)
+      } catch {
+        document = undefined
+      }
+      if (document !== undefined && document !== null) {
+        schedule = resolveSchedule(document, config.worker)
+      } else if (schedule === undefined) {
+        // First fetch failed: use the explicit config fallback if there is one.
+        schedule = scheduleFromConfig(config.worker)
+      }
+      const target = workerTarget(now(), config.worker, schedule)
+      const changed = target !== currentTarget
+      currentTarget = target
+      return { target, changed }
+    },
+  }
+}
