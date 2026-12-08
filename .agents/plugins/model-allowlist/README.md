@@ -38,7 +38,7 @@ provider can be restricted in the web interface).
 
    ```text
    <agents-skills>/.agents/plugins/model-allowlist/
-   ├── index.ts        ← loads config.json, fetches the rule, runs transforms + timer
+   ├── index.ts        ← loads config.json, fetches the rule, runs transforms + scheduled wakes
    ├── policy.mjs      ← pure allowlist, rule parsing and alias logic (fake-editor tested)
    ├── config.json     ← policies, targets, variant map, buffer, URL, cap (edit this)
    └── README.md       ← this file
@@ -126,9 +126,9 @@ keys inside a policy are plain model IDs. The shipped file:
 - **`limits`** are per provider and per model: `context` and `input` are
   downward-only `Math.min` ceilings; a model with no cap entry is untouched.
 - **`worker`** is a separate top-level key (not a policy): it holds the two
-  forwarding targets, the leading-buffer parameter, the cap, the poll interval,
-  the runtime rules URL, the generic reasoning-variant map (below) and an empty
-  optional fallback slot.
+  forwarding targets, the leading-buffer parameter, the cap, the runtime rules
+  URL, the generic reasoning-variant map (below) and an empty optional fallback
+  slot. There is no poll interval: wakes are derived from the rule itself.
 
 To add a model, add its ID to that provider's `enabled` (and a `limits` entry
 if it needs a cap); to disable one, add its ID to that provider's `disabled`.
@@ -151,7 +151,6 @@ Restart after any change: `opencode service restart`.
     "high": { "offPeak": "max", "peak": "high" }
   },
   "defaultVariant": "medium",
-  "pollMs": 60000,
   "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
   "schedule": {}
 }
@@ -166,9 +165,10 @@ Restart after any change: `opencode service restart`.
   (or from the optional fallback below).
 - `limit.context` is the client-side cap for `worker-300k` only. It does not
   create a separate catalog model and does not affect `worker`.
-- `pollMs` is the refresh interval (default 60,000 ms).
-- `rulesUrl` is the runtime tracker document fetched at setup and on each
-  timer tick, bounded by a 5-second abort timeout.
+- `rulesUrl` is the runtime tracker document fetched at setup and again at each
+  scheduled wake, bounded by a 5-second abort timeout. There is no `pollMs`:
+  the plugin sleeps until the next rule-derived boundary, with a once-daily
+  UTC-midnight refresh when no schedule is known (see below).
 - `schedule` is the optional explicit fallback. It ships **empty**: there is no
   default rule and no hardcoded switch time in code or config.
 - `ruleKey` is optional and absent in the shipped file. When present, its value
@@ -250,6 +250,18 @@ There are no DeepSeek-specific keys, times or names in the plugin code; the
 shipped target pair above is just configuration data. Changing a target to any
 other catalog model changes which rule is selected, without touching code.
 
+### When the rule is re-read
+
+There is **no per-minute polling**. After the setup fetch the plugin schedules
+one `setTimeout` for the next instant at which the peak/off-peak state changes:
+a window's leading-buffer start, its exclusive end or a day boundary (Friday →
+Monday when the rule has no weekend peak). If the known schedule cannot change
+state, or no schedule is known, it wakes at the next UTC midnight instead —
+that is the once-daily rule refresh. Each wake re-fetches `rulesUrl` and
+schedules only the next wake, after its work finishes; the delay is clamped to
+1 s–24 h and setup cleanup clears the pending timeout. `nextTransition` in
+`policy.mjs` computes these instants purely from the rule data.
+
 ### Fallback and "no rule"
 
 `worker.schedule` is used **only** when the runtime data has no applicable rule
@@ -292,7 +304,8 @@ catalog definition (capabilities/cost), sets the distinct picker names
 `Worker` / `Worker (300k)`, sets `modelID`, lowers `limit.context` for the
 capped alias only, then overlays the stable variant list and the default
 reasoning effort in base settings. The transform reads a mutable target snapshot.
-A timer (cleared in setup cleanup) re-fetches the tracker and calls
+A self-scheduling timeout (cleared in setup cleanup) wakes at the next rule
+boundary or UTC midnight, re-fetches the tracker and calls
 `ctx.provider.reload()` / `ctx.model.reload()` **only** when the computed
 target actually changes. Because the aliases are plugin-owned, they must
 **not** be declared in global `opencode.jsonc`: that config overlay is applied
@@ -325,6 +338,10 @@ alias in `opencode.jsonc`.
 - **Worker forwarding** — `worker` / `worker-300k` are owned by this plugin and
   follow the runtime rule; edit `config.json`, not `opencode.jsonc`. The OpenAI
   aliases keep their config-owned forwarding.
+- **Worker refresh** — there is no poll interval to tune: wakes follow the
+  current rule's boundaries, with a UTC-midnight rule refresh when no schedule
+  is known. Restart to apply config edits; the unit suite covers scheduling
+  offline, without network access or real waits.
 - **Worker variants** — edit `worker.variants` and `worker.defaultVariant` in
   `config.json`, never in global config; restart to apply. IDs stay
   `low`/`medium`/`high` and only the mapped efforts change with the targets.

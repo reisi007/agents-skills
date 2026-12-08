@@ -6,6 +6,8 @@ import {
   applyPolicy,
   applyWorkerAliases,
   createWorkerRuntime,
+  nextTransition,
+  nextUtcMidnight,
 } from "./policy.mjs"
 
 type Cap = { context?: number; input?: number }
@@ -27,7 +29,6 @@ type WorkerSchedule = {
   limit: Cap
   variants?: Record<string, { offPeak?: string; peak?: string }>
   defaultVariant?: string
-  pollMs?: number
   rulesUrl: string
   ruleKey?: string
   schedule?: FallbackSchedule
@@ -73,22 +74,45 @@ export default Plugin.define({
     })
 
     // Only the alias forwarding target changes at a rule boundary: no session
-    // model switching, no change to root or any agents.<role>.model.
-    const timer = setInterval(() => {
-      void runtime
-        .refresh()
-        .then(({ target, changed }) => {
-          if (!changed) return
+    // model switching, no change to root or any agents.<role>.model. No
+    // per-minute polling: the state changes only at a rule-derived boundary
+    // (buffer start, exclusive window end or day change), so sleep until the
+    // next one, or until UTC midnight for a daily rule refresh when no
+    // schedule is known. A wake schedules the next only after its async work
+    // finishes, so wakes never overlap; cleanup stops the chain.
+    let disposed = false
+    let timer: ReturnType<typeof setTimeout> | undefined
+    const scheduleNextWake = () => {
+      if (disposed) return
+      const now = new Date()
+      const wakeAt = nextTransition(now, runtime.schedule) ?? nextUtcMidnight(now)
+      // One second past the boundary avoids firing early on whole-minute
+      // comparisons; the clamp keeps a wake at least 1 s away and at most a
+      // day away even with clock skew or a missing/malformed rule.
+      const delay = Math.min(
+        Math.max(wakeAt.getTime() - now.getTime() + 1_000, 1_000),
+        86_400_000,
+      )
+      timer = setTimeout(() => wakeOnce(), delay)
+    }
+    const wakeOnce = async () => {
+      try {
+        const { target, changed } = await runtime.refresh()
+        if (changed) {
           currentTarget = target
-          void Promise.all([ctx.provider.reload(), ctx.model.reload()]).catch((error) => {
-            console.error("model-allowlist: worker reload failed", error)
-          })
-        })
-        .catch((error) => {
-          console.error("model-allowlist: worker rules refresh failed", error)
-        })
-    }, config.worker.pollMs ?? 60_000)
+          await Promise.all([ctx.provider.reload(), ctx.model.reload()])
+        }
+      } catch (error) {
+        console.error("model-allowlist: worker refresh/reload failed", error)
+      } finally {
+        scheduleNextWake()
+      }
+    }
+    scheduleNextWake()
 
-    return () => clearInterval(timer)
+    return () => {
+      disposed = true
+      clearTimeout(timer)
+    }
   },
 })

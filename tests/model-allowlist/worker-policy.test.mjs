@@ -16,6 +16,8 @@ import {
   createWorkerRuntime,
   defaultEffortForSlot,
   isPeakSafe,
+  nextTransition,
+  nextUtcMidnight,
   parsePeakRules,
   parseTarget,
   resolveSchedule,
@@ -154,7 +156,7 @@ test("config.json ships targets, cap, buffer and rules URL but no rule", () => {
   assert.deepEqual(Object.keys(CONFIG), ["policies", "worker"]);
   assert.equal(WORKER.timezone, "UTC");
   assert.equal(WORKER.minutesBefore, 15);
-  assert.equal(WORKER.pollMs, 60000);
+  assert.ok(!Object.hasOwn(WORKER, "pollMs"));
   assert.equal(WORKER.rulesUrl, "https://ocgo-pricing.all-the.rest/data/latest.json");
   assert.deepEqual(WORKER.targets, {
     offPeak: "opencode-go/deepseek-v4.1-flash",
@@ -316,6 +318,43 @@ test("isPeakSafe: exhaustive UTC minute sweep over one week", () => {
       }
     }
   }
+});
+
+test("nextTransition wakes at the next rule-derived boundary, strictly after now", () => {
+  // Monday 2026-01-05; SCHEDULE = weekdays [00:45,04:00) and [05:45,10:00).
+  assert.deepEqual(nextTransition(utc(5, 0, 0), SCHEDULE), utc(5, 0, 45));
+  assert.deepEqual(nextTransition(utc(5, 0, 44, 59), SCHEDULE), utc(5, 0, 45));
+  // 01:00 is a window start but the buffer already made it peak: no change.
+  assert.deepEqual(nextTransition(utc(5, 0, 45), SCHEDULE), utc(5, 4, 0));
+  assert.deepEqual(nextTransition(utc(5, 2, 0), SCHEDULE), utc(5, 4, 0));
+  // The end is exclusive: 04:00, not 03:59, is the next transition.
+  assert.deepEqual(nextTransition(utc(5, 3, 59), SCHEDULE), utc(5, 4, 0));
+  assert.deepEqual(nextTransition(utc(5, 4, 0), SCHEDULE), utc(5, 5, 45));
+  assert.deepEqual(nextTransition(utc(5, 5, 0), SCHEDULE), utc(5, 5, 45));
+  assert.deepEqual(nextTransition(utc(5, 9, 59), SCHEDULE), utc(5, 10, 0));
+  assert.deepEqual(nextTransition(utc(5, 10, 0), SCHEDULE), utc(6, 0, 45));
+});
+
+test("nextTransition jumps Friday to Monday and handles an exclusive end at 24:00", () => {
+  assert.deepEqual(nextTransition(utc(9, 10, 0), SCHEDULE), utc(12, 0, 45));
+  assert.deepEqual(nextTransition(utc(10, 8, 0), SCHEDULE), utc(12, 0, 45));
+  const endOfDay = { timezone: "UTC", days: [1], windows: [[1380, 1440]], minutesBefore: 0 };
+  assert.deepEqual(nextTransition(utc(5, 23, 0), endOfDay), utc(6, 0, 0));
+  assert.deepEqual(nextTransition(utc(6, 0, 0), endOfDay), utc(12, 23, 0));
+  assert.equal(isPeakSafe(utc(6, 0, 0), endOfDay), false);
+});
+
+test("nextTransition refreshes daily when nothing can change, undefined without a schedule", () => {
+  const never = { timezone: "UTC", days: [], windows: [[60, 240]], minutesBefore: 15 };
+  const allDay = { timezone: "UTC", days: [0, 1, 2, 3, 4, 5, 6], windows: [[0, 24]], minutesBefore: 0 };
+  assert.deepEqual(nextTransition(utc(5, 2, 0), never), utc(6, 0, 0));
+  assert.deepEqual(nextTransition(utc(5, 12, 34), allDay), utc(6, 0, 0));
+  assert.deepEqual(nextUtcMidnight(utc(5, 12, 34)), utc(6, 0, 0));
+  assert.equal(nextTransition(utc(5, 2, 0), undefined), undefined);
+  assert.equal(nextTransition(utc(5, 2, 0), null), undefined);
+  assert.equal(nextTransition(utc(5, 2, 0), { days: [1], windows: [] }), undefined);
+  assert.equal(nextTransition(utc(5, 2, 0), { days: [1], windows: [[300, 240]] }), undefined);
+  assert.equal(nextTransition(utc(5, 2, 0), { days: [1], windows: [[240, 240]] }), undefined);
 });
 
 test("workerTarget switches only with a schedule; no rule means one stable target", () => {
@@ -608,7 +647,7 @@ test("fetch failure uses the optional config fallback schedule", async () => {
   assert.equal(offline.schedule, undefined);
 });
 
-test("index.ts fetches at setup, replays the aliases and clears its timer", async () => {
+test("index.ts fetches at setup, schedules one wake, reloads on change and clears its timer", async () => {
   const plugin = (await import("../../.agents/plugins/model-allowlist/index.ts")).default;
   assert.equal(plugin.id, "model-allowlist");
 
@@ -623,7 +662,9 @@ test("index.ts fetches at setup, replays the aliases and clears its timer", asyn
     },
   };
 
-  async function run(document) {
+  const noRule = { peakRules: {} };
+
+  async function run(documents, fire = false) {
     const requests = [];
     const calls = { model: 0, provider: 0, reloads: [] };
 
@@ -647,52 +688,70 @@ test("index.ts fetches at setup, replays the aliases and clears its timer", asyn
         },
       },
     };
+    // Reloads replay the transforms, as OpenCode does after a provider/model
+    // reload; no `session` property means any session switch would throw.
+    let modelTransform, providerTransform;
     const ctx = {
-      // No `session` property: any session switch would throw here.
       model: {
         transform: async (fn) => {
           calls.model++;
+          modelTransform = fn;
           fn(modelEditor);
         },
-        reload: async () => { calls.reloads.push("model"); },
+        reload: async () => {
+          calls.reloads.push("model");
+          modelTransform(modelEditor);
+        },
       },
       provider: {
         transform: async (fn) => {
           calls.provider++;
+          providerTransform = fn;
           fn(providerEditor);
         },
-        reload: async () => { calls.reloads.push("provider"); },
+        reload: async () => {
+          calls.reloads.push("provider");
+          providerTransform(providerEditor);
+        },
       },
     };
 
     const originalFetch = globalThis.fetch;
-    const originalSetInterval = globalThis.setInterval;
-    const originalClearInterval = globalThis.clearInterval;
+    const originalSetTimeout = globalThis.setTimeout;
+    const originalClearTimeout = globalThis.clearTimeout;
     const timers = [];
     const cleared = [];
+    let fetches = 0;
     globalThis.fetch = async (url, init) => {
       requests.push({ url, init });
+      const document = documents[Math.min(fetches++, documents.length - 1)];
       return { ok: true, status: 200, json: async () => document };
     };
-    globalThis.setInterval = (fn, ms) => {
+    // No real waits: each scheduled timeout is captured and optionally fired
+    // once, with its promise awaited, so refresh/reload is observable offline.
+    globalThis.setTimeout = (fn, ms) => {
       const timer = { fn, ms };
       timers.push(timer);
       return timer;
     };
-    globalThis.clearInterval = (timer) => { cleared.push(timer); };
+    globalThis.clearTimeout = (timer) => { cleared.push(timer); };
     try {
       const cleanup = await plugin.setup(ctx);
       assert.equal(typeof cleanup, "function");
+      if (fire) {
+        assert.equal(timers.length, 1);
+        await timers[0].fn();
+      }
       cleanup();
       return { requests, calls, providerEditor, timers, cleared };
     } finally {
       globalThis.fetch = originalFetch;
-      globalThis.setInterval = originalSetInterval;
-      globalThis.clearInterval = originalClearInterval;
+      globalThis.setTimeout = originalSetTimeout;
+      globalThis.clearTimeout = originalClearTimeout;
     }
   }
 
-  const wired = await run(always);
+  const wired = await run([always]);
   assert.equal(wired.requests.length, 1);
   assert.equal(wired.requests[0].url, CONFIG.worker.rulesUrl);
   assert.ok(wired.requests[0].init?.signal instanceof AbortSignal, "bounded fetch");
@@ -702,10 +761,26 @@ test("index.ts fetches at setup, replays the aliases and clears its timer", asyn
   assert.equal(wired.providerEditor.drafts.get(WORKER_ALIAS).modelID, WORKER.targets.peak.split("/")[1]);
   assert.equal(wired.providerEditor.drafts.get(WORKER_CAPPED_ALIAS).modelID, WORKER.targets.peak.split("/")[1]);
   assert.equal(wired.providerEditor.drafts.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
-  assert.deepEqual(wired.timers.map((t) => t.ms), [CONFIG.worker.pollMs]);
-  assert.deepEqual(wired.cleared, wired.timers, "cleanup clears the timer");
+  assert.equal(wired.timers.length, 1, "exactly one self-scheduled wake");
+  assert.ok(
+    wired.timers[0].ms >= 1000 && wired.timers[0].ms <= 86400000,
+    `delay must be clamped to [1s, 24h], got ${wired.timers[0].ms}`,
+  );
+  assert.deepEqual(wired.cleared, wired.timers, "cleanup clears the timeout");
 
-  const noRule = await run({ peakRules: {} });
-  assert.equal(noRule.providerEditor.drafts.get(WORKER_ALIAS).modelID, WORKER.targets.offPeak.split("/")[1]);
-  assert.equal(noRule.providerEditor.drafts.get(WORKER_CAPPED_ALIAS).modelID, WORKER.targets.offPeak.split("/")[1]);
+  const changed = await run([noRule, always], true);
+  assert.equal(changed.requests.length, 2, "one setup fetch plus one wake refresh");
+  assert.deepEqual(changed.calls.reloads, ["provider", "model"], "one reload pair on a target change");
+  assert.equal(changed.providerEditor.drafts.get(WORKER_ALIAS).modelID, WORKER.targets.peak.split("/")[1]);
+  assert.equal(changed.providerEditor.drafts.get(WORKER_CAPPED_ALIAS).modelID, WORKER.targets.peak.split("/")[1]);
+  assert.equal(changed.timers.length, 2, "the wake schedules the next timeout");
+  assert.deepEqual(changed.cleared, [changed.timers[1]], "cleanup clears the pending timeout");
+
+  const unchanged = await run([noRule, noRule], true);
+  assert.deepEqual(unchanged.calls.reloads, [], "no reload when the target is unchanged");
+  assert.equal(unchanged.timers.length, 2);
+
+  const idle = await run([noRule]);
+  assert.equal(idle.providerEditor.drafts.get(WORKER_ALIAS).modelID, WORKER.targets.offPeak.split("/")[1]);
+  assert.equal(idle.providerEditor.drafts.get(WORKER_CAPPED_ALIAS).modelID, WORKER.targets.offPeak.split("/")[1]);
 });
