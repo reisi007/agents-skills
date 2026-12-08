@@ -225,7 +225,7 @@ footer and the `nach-verify` flag apply as in every other repo.
 
 ### Hidden skills — not advertised, loaded by exact ID
 
-20 situational skills carry `metadata.opencode/autoinvoke: false`: they are **not**
+21 situational skills carry `metadata.opencode/autoinvoke: false`: they are **not**
 in the model's advertised list, but stay registered and load by exact ID — pick
 them in the `/skills` list, type `@<id>` in a prompt, or call the `skill` tool with
 the exact ID. They are no longer exposed as `/<id>` slash commands by the skill
@@ -238,6 +238,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `generated-docs` | documentation generated from a source of truth and checked for drift |
 | `ghcr-visibility` | job-level `container:` pull fails `unauthorized` / job dies exit 125 / package visibility |
 | `laravel` | Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint) |
+| `macos-launcher` | CLI/TUI tool in Spotlight/Launchpad via a minimal `~/Applications/<Name>.app` |
 | `node-deps` | pnpm dependency policy: no pins, ranges + lockfile |
 | `playwright-demo-video` | hidden: promo clips from Playwright walkthroughs, isolated from the QA suites |
 | `playwright-parallel` | Playwright E2E parallelism: named locks, workers, shards instead of serial |
