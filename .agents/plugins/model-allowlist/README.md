@@ -81,14 +81,15 @@ provider can be restricted in the web interface).
      [.providerID, .id, (.limit.context|tostring)] | @tsv'
    opencode api get /api/model | jq -r '
      .data[] | select(.id == "worker" or .id == "worker-300k") |
-     [.providerID, .id, .modelID, (.limit.context|tostring)] | @tsv'
+     [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
    ```
 
    Expected: under `openai`, exactly `luna-latest-272 272000` and
    `terra-latest-272 272000`; under `opencode-go`, the uncapped originals and
    the two config-declared 300k aliases are unchanged. The two plugin-owned
-   aliases show `opencode-go`, the **same** `modelID` at that instant, and
-   `worker-300k` at `300000`. Which `modelID` is correct depends on the current
+   aliases show `opencode-go`, the **same** `modelID` at that instant, distinct
+   picker names `Worker` / `Worker (300k)`, and `worker-300k` at `300000`.
+   Which `modelID` is correct depends on the current
    runtime rule (see below) — with no applicable rule, both show the configured
    off-peak target and never switch.
 
@@ -285,8 +286,9 @@ settings rather than in a variant.
 
 The aliases are created under their target's provider in a replayable
 `ctx.provider.transform` via `editor.models.update`, which copies the target's
-catalog definition (capabilities/cost), sets `modelID`, lowers `limit.context`
-for the capped alias only, then overlays the stable variant list and the default
+catalog definition (capabilities/cost), sets the distinct picker names
+`Worker` / `Worker (300k)`, sets `modelID`, lowers `limit.context` for the
+capped alias only, then overlays the stable variant list and the default
 reasoning effort in base settings. The transform reads a mutable target snapshot.
 A timer (cleared in setup cleanup) re-fetches the tracker and calls
 `ctx.provider.reload()` / `ctx.model.reload()` **only** when the computed
