@@ -51,7 +51,11 @@ explicit schedule in `config.json` is a **fallback** used only when that runtime
 data has no rule. There is no default schedule: with neither runtime data nor an
 explicit schedule both aliases keep one stable target and do not switch. The
 leading buffer is a configurable policy parameter (shipped 15 minutes), not a
-fixed time rule.
+fixed time rule. There is no poll interval: after its one setup fetch the
+plugin wakes only at the next boundary derived from the rule (buffer start,
+exclusive window end or day change), plus once daily at UTC midnight when no
+schedule is known. It reloads aliases only when the forwarding target actually
+changes, and setup cleanup clears the pending wake.
 
 `worker-300k` differs **only** by `limit.context: 300000` in opencode: not a
 separate 300k catalog model, and both aliases always carry the same `modelID`.
@@ -105,9 +109,10 @@ catalog's own variants untouched.
 1. Edit `config.json` (targets, cap, variant map, optional fallback schedule) in
    the repo, not a machine copy.
 2. Restart the service: `opencode service restart`.
-3. Run the unit suite and the `jq` checks below; report what changed. After any
-   config change, restart and verify; never edit global config or touch a
-   remote device unless asked.
+3. Run the unit suite and the `jq` checks below; report what changed. The suite
+   covers the scheduled wakes offline — there is no poll interval to observe.
+   After any config change, restart and verify; never edit global config or
+   touch a remote device unless asked.
 
 ```sh
 node --test tests/model-allowlist/*.test.mjs

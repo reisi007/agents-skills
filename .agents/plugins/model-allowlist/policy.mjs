@@ -183,6 +183,60 @@ export function isPeakSafe(dateUtc, schedule) {
   return false
 }
 
+// Next UTC midnight strictly after a date; shared with the plugin's daily refresh.
+export function nextUtcMidnight(dateUtc) {
+  return new Date(
+    Date.UTC(dateUtc.getUTCFullYear(), dateUtc.getUTCMonth(), dateUtc.getUTCDate() + 1),
+  )
+}
+
+// Next instant strictly after `dateUtc` where `isPeakSafe` changes, so callers
+// sleep at real boundaries instead of polling. Candidates: each window's
+// clamped leading-buffer start, its exclusive end and UTC midnights over eight
+// days. No change in range falls back to the next midnight (daily refresh);
+// `undefined` with no schedule/windows lets the caller schedule that midnight
+// itself. No times are hardcoded — every instant comes from the rule data.
+export function nextTransition(dateUtc, schedule) {
+  const windows = schedule?.windows
+  if (!Array.isArray(windows) || windows.length === 0) return undefined
+  const usable = windows.filter(
+    (pair) =>
+      Array.isArray(pair) &&
+      pair.length === 2 &&
+      Number.isInteger(pair[0]) &&
+      Number.isInteger(pair[1]) &&
+      pair[0] >= 0 &&
+      pair[1] > pair[0] &&
+      pair[1] <= 1440,
+  )
+  if (usable.length === 0) return undefined
+
+  const before =
+    Number.isFinite(schedule.minutesBefore) && schedule.minutesBefore >= 0
+      ? schedule.minutesBefore
+      : 0
+  const current = isPeakSafe(dateUtc, schedule)
+  const after = dateUtc.getTime()
+  const firstMidnight = Date.UTC(
+    dateUtc.getUTCFullYear(), dateUtc.getUTCMonth(), dateUtc.getUTCDate(),
+  )
+  const dayMs = 86_400_000
+  let next
+  for (let day = 0; day < 8; day++) {
+    const midnight = firstMidnight + day * dayMs
+    const candidates = [midnight]
+    for (const [start, end] of usable) {
+      candidates.push(midnight + Math.max(0, start - before) * 60_000)
+      candidates.push(midnight + end * 60_000)
+    }
+    for (const ms of candidates) {
+      if (ms <= after || (next !== undefined && ms >= next)) continue
+      if (isPeakSafe(new Date(ms), schedule) !== current) next = ms
+    }
+  }
+  return next === undefined ? nextUtcMidnight(dateUtc) : new Date(next)
+}
+
 // The configured "provider/model" target for an instant. With no schedule, or
 // outside peak, both aliases use the off-peak target. Free models are refused
 // in BOTH slots, even when the other slot is the one selected.

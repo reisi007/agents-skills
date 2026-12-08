@@ -23,7 +23,6 @@
       "high": { "offPeak": "max", "peak": "high" }
     },
     "defaultVariant": "medium",
-    "pollMs": 60000,
     "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
     "schedule": {}
   }

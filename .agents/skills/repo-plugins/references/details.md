@@ -33,6 +33,12 @@ a stale catalog.
   `peakRules` are selected generically by mapping the configured off-peak target
   ID to a rule key. With neither a runtime rule nor an explicit schedule there
   is no default — both aliases keep one stable target.
+- Refresh is scheduled, not polled: after the setup fetch the plugin sleeps
+  until the next state change derived from the rule (leading-buffer start,
+  exclusive window end, day boundary) and re-fetches there; with no known
+  schedule it wakes at UTC midnight once a day. Reloads happen only on an
+  actual target change, cleanup clears the pending timeout, and the pure
+  `nextTransition` helper in `policy.mjs` is unit-tested.
 - `worker.variants` maps the stable IDs `low` / `medium` / `high` to a reasoning
   effort per target slot; `worker.defaultVariant` (`medium`) chooses the effort
   written into each alias's base `settings.reasoningEffort` for the current
@@ -107,6 +113,8 @@ both worker rows under
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With
 no runtime rule and no fallback schedule both rows show the same stable target.
+There is no per-minute refresh to observe: the suite stubs the timer and checks
+the scheduled wake offline.
 
 See also `update-models/references/provider-allowlist.md` and
 `update-models/references/context-caps.md` (load `update-models` by exact ID).
