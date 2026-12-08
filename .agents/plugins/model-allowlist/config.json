@@ -17,6 +17,12 @@
       "peak": "opencode-go/hy4-flash"
     },
     "limit": { "context": 300000 },
+    "variants": {
+      "low": { "offPeak": "low", "peak": "none" },
+      "medium": { "offPeak": "high", "peak": "high" },
+      "high": { "offPeak": "max", "peak": "high" }
+    },
+    "defaultVariant": "medium",
     "pollMs": 60000,
     "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
     "schedule": {}

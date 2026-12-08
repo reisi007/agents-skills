@@ -120,7 +120,9 @@ procedure: `references/pricing.md`; endpoints: `references/data-sources.md`.
 **Before recommending a concrete model ID for a workload that should ride
 peak/off-peak windows**, check whether the plugin-owned `worker` / `worker-300k`
 aliases already satisfy the need: their timing comes from runtime model data with
-an explicit `config.json` fallback and no built-in default schedule. Never
+an explicit `config.json` fallback and no built-in default schedule. Their
+reasoning effort follows the selected slot through a configurable
+`low`/`medium`/`high` variant map whose default is `medium`. Never
 propose changing those aliases in global config or moving root/`agents.<role>.model`
 to follow a window. This is a recommendation only — never edit `opencode.jsonc`
 unless explicitly asked.
@@ -145,11 +147,15 @@ to a changelog event or current-price fact.
 
 ## Variants — allowed, distinct from context-cap aliases
 
-Variants are allowed in model configurations. `variant` is its own `AgentConfig`
+Variants are allowed and configurable. `variant` is its own `AgentConfig`
 field; do not encode it in the model ID (set `model` to the catalog model under
-the chosen provider and `variant: "xhigh"`, not a `#xhigh` suffix). Not every
-model has variants — check the `models` tool (`query` + `all: true`) before
-configuring one.
+the chosen provider plus a supported variant, not a `#<variant>` suffix). Not
+every model has variants — check the `models` tool (`query` + `all: true`) before
+configuring one. The repo plugin's worker aliases carry a configurable
+`low`/`medium`/`high` map keyed by the selected target slot, with `medium` as
+the default; a manual pick stays possible via `/model` variant cycling or a
+per-call `worker#low|medium|high` reference. Configure that map in the plugin's
+`config.json`, never in global config (hidden `repo-plugins` skill).
 
 **Capping a window.** A window far larger than the work needs compacts late and lets
 the transcript drift. Cap it with an **alias** — `providers.<provider>.models.<id>-<cap>k`,

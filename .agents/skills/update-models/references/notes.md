@@ -63,7 +63,7 @@ only privacy signal that may still drive a decision is `privacy.validUntil`
 - **Staleness.** A role whose `// updated:` comment predates the latest
   relevant changelog entry is stale — call it out.
 
-## Reasoning variants — history (do not re-apply)
+## Reasoning variants — config field, not a model suffix
 
 `variant` is its own `AgentConfig` field, a sibling of `model` — **never** a
 `#max` suffix on the model string. Such a suffix belongs to the *per-call*
@@ -75,7 +75,15 @@ Not every model has variants — check the `models` tool (`query` +
 `all: true`) rather than the shell, since `opencode models` prints flat ids
 with no variants array. Measured snapshot: one free model advertised
 `[low, medium, high, xhigh, max]` (all `$0`) while another advertised `[]`,
-i.e. no variants at all. They work; they are simply not wanted.
+i.e. no variants at all.
+
+Retired 2026-12-07: the standing `variants: none` preference. Variants are
+allowed and configurable. The repo plugin's worker aliases now carry a generic
+`low`/`medium`/`high` map with `medium` as the default effort, selected by the
+same peak/off-peak slot as the forwarding target; manual choice via `/model`
+variant cycling or `worker#low|medium|high` remains possible. The map and its
+source of truth are documented in the hidden `repo-plugins` skill and the
+plugin README.
 
 ## Dated config snapshot (2026-10-02, do not treat as current)
 

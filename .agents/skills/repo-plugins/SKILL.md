@@ -63,6 +63,32 @@ global `opencode.jsonc` — config aliases are re-applied after transforms and
 would pin their `modelID`. The switch changes forwarding only: no session model
 switching, no root/role change.
 
+### Worker reasoning variants
+
+The same `worker` block in `config.json` owns a generic slot → effort map under
+`variants`, keyed by the **stable** IDs `low`, `medium` and `high`, plus
+`defaultVariant: "medium"`. The shipped map (effort values only; the target IDs
+stay under `worker.targets`):
+
+```jsonc
+"variants": {
+  "low":    { "offPeak": "low",  "peak": "none" },
+  "medium": { "offPeak": "high", "peak": "high" },
+  "high":   { "offPeak": "max",  "peak": "high" }
+},
+"defaultVariant": "medium"
+```
+
+IDs never change when the target switches; only the mapped effort does. Core
+resolves a variant ID literally named `default` to "no variant", so that ID
+cannot carry settings: the default is written into each alias's base
+`settings.reasoningEffort` using the mapped `medium` effort for the current
+slot. The three IDs remain real variants, selectable by hand via `/model`
+variant cycling or per call with `worker#low`, `worker#medium` or `worker#high`.
+Configure the map in `config.json` only, never in global config. Missing or
+invalid entries are ignored, and a config without `variants` leaves the
+catalog's own variants untouched.
+
 ## Usage prompts
 
 - "Use `worker` for the long background analysis; it follows the current
@@ -74,8 +100,8 @@ switching, no root/role change.
 
 ## Change procedure
 
-1. Edit `config.json` (targets, cap, optional fallback schedule) in the repo, not
-   a machine copy.
+1. Edit `config.json` (targets, cap, variant map, optional fallback schedule) in
+   the repo, not a machine copy.
 2. Restart the service: `opencode service restart`.
 3. Run the unit suite and the `jq` checks below; report what changed. After any
    config change, restart and verify; never edit global config or touch a

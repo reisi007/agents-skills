@@ -33,6 +33,15 @@ a stale catalog.
   `peakRules` are selected generically by mapping the configured off-peak target
   ID to a rule key. With neither a runtime rule nor an explicit schedule there
   is no default — both aliases keep one stable target.
+- `worker.variants` maps the stable IDs `low` / `medium` / `high` to a reasoning
+  effort per target slot; `worker.defaultVariant` (`medium`) chooses the effort
+  written into each alias's base `settings.reasoningEffort` for the current
+  slot. IDs stay fixed when the target switches; only efforts change. A variant
+  literally named `default` cannot hold settings (core treats it as "no
+  variant"), so the default lives in base settings. Pick a variant manually with
+  `/model` variant cycling or `worker#low|medium|high`. Invalid/missing entries
+  are ignored; without `variants` the catalog's own variants are left alone.
+  Configure it in `config.json`, never in global config.
 
 ## Example config edits
 
@@ -55,6 +64,24 @@ hours below are arbitrary — replace with your own:
 Switch a target by replacing one of the two `provider/model` strings under
 `worker.targets` with a real catalog model ID — never a `*-free` model. Both
 aliases keep the same target; only `worker-300k` caps context at `300000`.
+
+Example — the shipped variant map (effort values only; target IDs stay under
+`worker.targets`). Replace values with efforts supported by your targets:
+
+```jsonc
+"worker": {
+  "variants": {
+    "low":    { "offPeak": "low",  "peak": "none" },
+    "medium": { "offPeak": "high", "peak": "high" },
+    "high":   { "offPeak": "max",  "peak": "high" }
+  },
+  "defaultVariant": "medium"
+}
+```
+
+The IDs stay `low` / `medium` / `high`; only the mapped efforts change with the
+targets. The default is base `settings.reasoningEffort` because core ignores a
+variant named `default`; manual selection via `/model` or `worker#low|medium|high`.
 After any edit: `opencode service restart`, then the checks below.
 
 ## Expected verification output

@@ -210,20 +210,80 @@ export function workerAliases(config, dateUtc = new Date(), schedule) {
   return aliasesForTarget(config, workerTarget(dateUtc, config.worker, schedule))
 }
 
+// --- Reasoning variants for the worker aliases ------------------------------
+//
+// `worker.variants` is a generic target-slot -> effort map: its keys are STABLE
+// variant IDs and each value maps the two slots to a reasoning-effort string.
+// No effort value and no target-specific name is hardcoded here. Missing or
+// invalid entries are ignored, so a partial/legacy config never writes an
+// undefined or bogus effort into a catalog model.
+export const WORKER_VARIANT_IDS = ["low", "medium", "high"]
+
+// The selected target identifies the slot. Anything that is not the configured
+// peak target is off-peak, which is also the no-rule default.
+export function workerSlotForTarget(target, workerConfig) {
+  const peak = workerConfig?.targets?.peak
+  return typeof peak === "string" && typeof target === "string" && target === peak
+    ? "peak"
+    : "offPeak"
+}
+
+// A mapped effort is used only when it is a real, non-empty string.
+function mappedEffort(variants, id, slot) {
+  if (!variants || typeof variants !== "object" || Array.isArray(variants)) return undefined
+  if (!Object.hasOwn(variants, id)) return undefined
+  const entry = variants[id]
+  if (!entry || typeof entry !== "object" || Array.isArray(entry) || !Object.hasOwn(entry, slot))
+    return undefined
+  const effort = entry[slot]
+  return typeof effort === "string" && effort.trim() !== "" ? effort : undefined
+}
+
+// Stable variant entries for one slot: the IDs never change when the target
+// switches, only settings.reasoningEffort does. Undefined when there is no
+// usable map, so a legacy config keeps whatever variants the catalog provides.
+export function workerVariantsForSlot(workerConfig, slot) {
+  const variants = workerConfig?.variants
+  if (!variants || typeof variants !== "object" || Array.isArray(variants)) return undefined
+  const result = []
+  for (const id of WORKER_VARIANT_IDS) {
+    const effort = mappedEffort(variants, id, slot)
+    if (effort !== undefined) result.push({ id, settings: { reasoningEffort: effort } })
+  }
+  return result.length ? result : undefined
+}
+
+// The default is applied to the alias BASE settings: core resolves a variant
+// ID literally named "default" to "no variant" before looking up model.variants,
+// so a variant with that ID could never carry settings.
+export function defaultEffortForSlot(workerConfig, slot) {
+  const id = workerConfig?.defaultVariant
+  if (typeof id !== "string") return undefined
+  return mappedEffort(workerConfig?.variants, id, slot)
+}
+
 // The editor body called from ctx.provider.transform. It copies the target's
 // catalog definition so the alias inherits capabilities/cost, then sets the
-// forwarding modelID and, for the capped alias only, limit.context. Core's
-// editor.models.update resets id/providerID to the alias afterwards.
+// forwarding modelID, the capped alias's limit.context, the stable variant list
+// and the default reasoning effort in base settings (there is no usable
+// "default" variant ID upstream). Core's editor.models.update resets
+// id/providerID to the alias afterwards.
 export function applyWorkerAliases(editor, config, target) {
   const aliases = aliasesForTarget(config, target)
   const providerID = aliases[0].providerID
   const record = editor.list().find((p) => p.provider?.id === providerID)
+  const slot = workerSlotForTarget(target, config.worker)
+  const variants = workerVariantsForSlot(config.worker, slot)
+  const defaultEffort = defaultEffortForSlot(config.worker, slot)
   for (const alias of aliases) {
     const base = record?.models?.get(alias.modelID)
     editor.models.update(alias.providerID, alias.aliasID, (draft) => {
       if (base) Object.assign(draft, structuredClone(base))
       draft.modelID = alias.modelID
       if (alias.limit) draft.limit = { ...draft.limit, ...alias.limit }
+      if (variants) draft.variants = structuredClone(variants)
+      if (defaultEffort !== undefined)
+        draft.settings = { ...draft.settings, reasoningEffort: defaultEffort }
     })
   }
 }

@@ -68,6 +68,11 @@ created by that plugin's provider transform and must not be redeclared in
 global `opencode.jsonc`. This is alias forwarding, not a global model switch:
 root and all `agents.<role>.model` stay on the configured 300k alias.
 
+Cap and variant are different fields: these aliases also carry a configurable
+reasoning-effort variant map (`low`/`medium`/`high`, default `medium`) written
+into base `settings.reasoningEffort`; `limit.context` here is only the 300k
+budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
+
 ## Why not a variant, why not a plugin
 
 - **Not a variant:** variants are valid model settings, but they do not express a

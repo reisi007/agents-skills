@@ -5,7 +5,8 @@ provider**, plus two time-aware `worker` aliases whose switch rule comes from
 runtime model data. A provider with no policy is completely untouched by the
 allowlist part: no `enabled = false`, no cap. `config.json` here is the source
 of truth for the **plugin decision** (which providers have a policy, their
-model keys and caps) and for the two alias **forwarding targets**; the global
+model keys and caps), for the two alias **forwarding targets** and for their
+**reasoning-variant map**; the global
 `opencode.jsonc` defines the selectable alias entries and must agree with it —
 except for the worker aliases, which this plugin owns. On this machine only
 `openai` has a policy: the two stable 272k aliases stay selectable, every other
@@ -39,7 +40,7 @@ provider can be restricted in the web interface).
    <agents-skills>/.agents/plugins/model-allowlist/
    ├── index.ts        ← loads config.json, fetches the rule, runs transforms + timer
    ├── policy.mjs      ← pure allowlist, rule parsing and alias logic (fake-editor tested)
-   ├── config.json     ← policies, forwarding targets, buffer, URL, cap (edit this)
+   ├── config.json     ← policies, targets, variant map, buffer, URL, cap (edit this)
    └── README.md       ← this file
    ```
 
@@ -125,7 +126,8 @@ keys inside a policy are plain model IDs. The shipped file:
   downward-only `Math.min` ceilings; a model with no cap entry is untouched.
 - **`worker`** is a separate top-level key (not a policy): it holds the two
   forwarding targets, the leading-buffer parameter, the cap, the poll interval,
-  the runtime rules URL and an empty optional fallback slot.
+  the runtime rules URL, the generic reasoning-variant map (below) and an empty
+  optional fallback slot.
 
 To add a model, add its ID to that provider's `enabled` (and a `limits` entry
 if it needs a cap); to disable one, add its ID to that provider's `disabled`.
@@ -142,6 +144,12 @@ Restart after any change: `opencode service restart`.
     "peak": "opencode-go/hy4-flash"
   },
   "limit": { "context": 300000 },
+  "variants": {
+    "low": { "offPeak": "low", "peak": "none" },
+    "medium": { "offPeak": "high", "peak": "high" },
+    "high": { "offPeak": "max", "peak": "high" }
+  },
+  "defaultVariant": "medium",
   "pollMs": 60000,
   "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
   "schedule": {}
@@ -165,6 +173,43 @@ Restart after any change: `opencode service restart`.
 - `ruleKey` is optional and absent in the shipped file. When present, its value
   names a `peakRules` entry directly instead of deriving the key from the
   off-peak target.
+- `variants` is a generic map from a stable variant ID to a per-slot reasoning
+  effort: each entry names the `offPeak` and `peak` effort for that ID. The IDs
+  are fixed; the effort values are configuration data, not code.
+- `defaultVariant` names the variant whose mapped effort becomes the aliases'
+  base `settings.reasoningEffort`. It ships as `medium`.
+
+### Worker reasoning variants
+
+The three variant IDs never change when the target switches — only their mapped
+effort does. The shipped map is:
+
+| ID       | `offPeak` effort | `peak` effort |
+|----------|------------------|---------------|
+| `low`    | `low`            | `none`        |
+| `medium` | `high`           | `high`        |
+| `high`   | `max`            | `high`        |
+
+These strings are the supported reasoning efforts of the two configured targets
+at the 2026-12-07 catalog snapshot. `config.json` is the source of truth: a
+target change only requires editing the map, not the plugin code.
+
+**Default = `medium`, in base settings.** Core resolves a variant ID literally
+named `default` to "no variant" before looking for an `{ id, settings }` entry
+in `model.variants`, so a variant with that ID could never carry settings. The
+transform therefore writes the mapped `medium` effort into each alias's base
+`settings.reasoningEffort` for the selected slot; `low`, `medium` and `high`
+remain real entries in `variants`.
+
+**Manual selection.** Cycle variants with `/model`, or select one per call with
+`worker#low`, `worker#medium` or `worker#high` (`Model.Ref.variant`). All three
+IDs exist on both aliases at every instant, whatever the current target.
+
+Invariants: the variant overlay never changes `modelID`, `limit.context` or the
+free-target guard; it performs no session model switching and leaves root and
+every `agents.<role>.model` untouched. Missing or invalid map entries are
+ignored — no `undefined` or bogus effort is written — and a config without
+`variants` leaves the catalog's own variants alone.
 
 ## Where the switch rule comes from
 
@@ -232,12 +277,15 @@ model, 300,000 client-side context cap). **Both forward to the same underlying
 model at any instant.** Neither is ever a `*-free` model. Neither changes the
 root or any `agents.<role>.model` assignment — those stay on
 `opencode-go/hy4-flash-300k`. No session model switching is performed; only the
-alias forwarding target changes.
+alias forwarding target changes. Both aliases also carry the stable
+`low`/`medium`/`high` variants described above; their default lives in base
+settings rather than in a variant.
 
 The aliases are created under their target's provider in a replayable
 `ctx.provider.transform` via `editor.models.update`, which copies the target's
-catalog definition (capabilities/cost), sets `modelID` and, for the capped alias
-only, lowers `limit.context`. The transform reads a mutable target snapshot.
+catalog definition (capabilities/cost), sets `modelID`, lowers `limit.context`
+for the capped alias only, then overlays the stable variant list and the default
+reasoning effort in base settings. The transform reads a mutable target snapshot.
 A timer (cleared in setup cleanup) re-fetches the tracker and calls
 `ctx.provider.reload()` / `ctx.model.reload()` **only** when the computed
 target actually changes. Because the aliases are plugin-owned, they must
@@ -251,6 +299,8 @@ Ask for the alias in a prompt; the plugin picks the target from the rule:
 - "Use `worker` for the long background analysis of this repo."
 - "Run this audit with `worker-300k` so the transcript stays inside a 300k
   budget."
+- "Pick `worker#high` for the deepest reasoning, or cycle variants with `/model`
+  to choose `low`, `medium` or `high` by hand."
 - "Which model are the worker aliases using right now?" — answer from the
   `jq` output above, not from global `opencode.jsonc`.
 
@@ -269,6 +319,9 @@ alias in `opencode.jsonc`.
 - **Worker forwarding** — `worker` / `worker-300k` are owned by this plugin and
   follow the runtime rule; edit `config.json`, not `opencode.jsonc`. The OpenAI
   aliases keep their config-owned forwarding.
+- **Worker variants** — edit `worker.variants` and `worker.defaultVariant` in
+  `config.json`, never in global config; restart to apply. IDs stay
+  `low`/`medium`/`high` and only the mapped efforts change with the targets.
 - **Config-declared aliases** — `editor.remove()` is a no-op for models listed
   in global `opencode.jsonc` (issue #63100). For those aliases the config wins
   after transforms: to hide or re-cap one, change `config.json` and/or its

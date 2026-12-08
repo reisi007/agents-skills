@@ -15,7 +15,11 @@ by the applicable peak/off-peak rule. The windows come from runtime `peakRules`
 in the versioned model data, selected generically by mapping the configured
 off-peak target's ID to its rule key; an explicit `config.json` schedule is a
 fallback only, and with neither source both aliases keep one stable target. The
-leading buffer is a configurable policy parameter (shipped 15 minutes).
+leading buffer is a configurable policy parameter (shipped 15 minutes). The same
+`worker` block also carries a generic variant map: the stable IDs `low`,
+`medium` and `high` map to a reasoning effort per target slot, `medium` is the
+default, and a manual pick via `/model` variant cycling or `worker#low|medium|high`
+stays possible — configured in `config.json`, never in global config.
 `worker-300k` only adds `limit.context: 300000`. This is **alias forwarding
 inside the plugin**, not a global model switch: root and every
 `agents.<role>.model` stay on the configured 300k alias. Targets and cap live
@@ -145,7 +149,7 @@ aliases `luna-latest-272` (`modelID: gpt-6-luna`) and `terra-latest-272`
 (`modelID: gpt-6.1-terra`) under `providers.openai.models` in the global
 `opencode.jsonc`, each with `limit.context` and `limit.input` = 272000, and no
 other model entries. Keep `settings.reasoningEffort: xhigh` on the first alias —
-a model setting, not a variant (the standing `variants: none` rule still holds).
+a model setting, not a variant; variants are allowed and configurable.
 Point the global `plugins` array at the repo directory
 `/absolute/path/to/agents-skills/.agents/plugins/model-allowlist` (absolute
 path, no copy or symlink), remove any older machine copy, and read its README

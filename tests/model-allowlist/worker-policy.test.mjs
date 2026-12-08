@@ -8,16 +8,20 @@ import { fileURLToPath } from "node:url";
 import {
   WORKER_ALIAS,
   WORKER_CAPPED_ALIAS,
+  WORKER_VARIANT_IDS,
   aliasesForTarget,
   applyWorkerAliases,
   createWorkerRuntime,
+  defaultEffortForSlot,
   isPeakSafe,
   parsePeakRules,
   parseTarget,
   resolveSchedule,
   scheduleFromConfig,
   workerAliases,
+  workerSlotForTarget,
   workerTarget,
+  workerVariantsForSlot,
 } from "../../.agents/plugins/model-allowlist/policy.mjs";
 
 // The plugin's only OpenCode import is stubbed: this exercises the real
@@ -92,7 +96,7 @@ const FALLBACK_CONFIG = configFor({
 // Editor double mirroring core's provider editor: models.update creates a
 // model with Model.Info.default when missing, mutates a draft, then resets
 // id/providerID. It never removes anything.
-function fakeProviderEditor(models) {
+function fakeProviderEditor(models, providerID = "synthetic") {
   const updates = [];
   const removals = [];
   const map = new Map(models.map((model) => [model.id, model]));
@@ -101,7 +105,7 @@ function fakeProviderEditor(models) {
     removals,
     list() {
       return [
-        { provider: { id: "synthetic" }, models: map },
+        { provider: { id: providerID }, models: map },
         { provider: { id: "openai" }, models: new Map() },
       ];
     },
@@ -311,6 +315,10 @@ test("free models are refused in both target slots", () => {
     () => aliasesForTarget(NO_RULE_CONFIG, "synthetic/acme-v9-flash-free"),
     /must never forward to a free model/,
   );
+  assert.throws(
+    () => applyWorkerAliases(fakeProviderEditor(CATALOG), NO_RULE_CONFIG, "synthetic/acme-v9-flash-free"),
+    /must never forward to a free model/,
+  );
 });
 
 test("both aliases forward to one model; only worker-300k has the cap", () => {
@@ -362,6 +370,121 @@ test("applyWorkerAliases replays both aliases after a target change", () => {
   for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS])
     assert.equal(editor.get(alias).modelID, "acme-v9-flash");
   assert.deepEqual(editor.removals, []);
+});
+
+test("slot and variant helpers build the stable list from the config map", () => {
+  assert.equal(workerSlotForTarget(TARGET, NO_RULE_CONFIG.worker), "offPeak");
+  assert.equal(workerSlotForTarget(PEAK_TARGET, NO_RULE_CONFIG.worker), "peak");
+  assert.equal(workerSlotForTarget("synthetic/other", NO_RULE_CONFIG.worker), "offPeak");
+  assert.deepEqual(WORKER_VARIANT_IDS, ["low", "medium", "high"]);
+  assert.deepEqual(
+    workerVariantsForSlot(NO_RULE_CONFIG.worker, "offPeak").map((v) => [v.id, v.settings.reasoningEffort]),
+    [["low", "low"], ["medium", "high"], ["high", "max"]],
+  );
+  assert.deepEqual(
+    workerVariantsForSlot(NO_RULE_CONFIG.worker, "peak").map((v) => [v.id, v.settings.reasoningEffort]),
+    [["low", "none"], ["medium", "high"], ["high", "high"]],
+  );
+  assert.equal(defaultEffortForSlot(NO_RULE_CONFIG.worker, "offPeak"), "high");
+  assert.equal(defaultEffortForSlot(NO_RULE_CONFIG.worker, "peak"), "high");
+  assert.equal(workerVariantsForSlot({}, "peak"), undefined);
+  assert.equal(defaultEffortForSlot({}, "peak"), undefined);
+});
+
+test("shipped config maps every worker variant to the exact per-target effort", () => {
+  const realCatalog = Object.values(CONFIG.worker.targets).map((target) => {
+    const modelID = parseTarget(target).modelID;
+    return {
+      id: modelID,
+      providerID: "opencode-go",
+      modelID,
+      limit: { context: 1000000 },
+      settings: { temperature: 0.2 },
+    };
+  });
+  const expected = {
+    [CONFIG.worker.targets.offPeak]: {
+      list: [["low", "low"], ["medium", "high"], ["high", "max"]],
+      default: "high",
+    },
+    [CONFIG.worker.targets.peak]: {
+      list: [["low", "none"], ["medium", "high"], ["high", "high"]],
+      default: "high",
+    },
+  };
+  for (const [target, want] of Object.entries(expected)) {
+    const editor = fakeProviderEditor(realCatalog, "opencode-go");
+    applyWorkerAliases(editor, { worker: WORKER }, target);
+    for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS]) {
+      const draft = editor.get(alias);
+      assert.deepEqual(
+        draft.variants.map((v) => [v.id, v.settings.reasoningEffort]),
+        want.list,
+        `${alias} variants`,
+      );
+      assert.equal(draft.settings.reasoningEffort, want.default, `${alias} default effort`);
+      assert.equal(draft.settings.temperature, 0.2, "other base settings survive");
+      assert.equal(draft.modelID, parseTarget(target).modelID);
+    }
+    assert.equal(editor.get(WORKER_ALIAS).limit.context, 1000000);
+    assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
+  }
+});
+
+test("default effort is medium's mapping on both targets; IDs stay stable when the target switches", () => {
+  const editor = fakeProviderEditor(CATALOG);
+  applyWorkerAliases(editor, NO_RULE_CONFIG, TARGET);
+  const offPeakVariants = editor.get(WORKER_ALIAS).variants;
+  assert.deepEqual(offPeakVariants.map((v) => v.id), ["low", "medium", "high"]);
+  assert.equal(editor.get(WORKER_ALIAS).settings.reasoningEffort, "high");
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).settings.reasoningEffort, "high");
+  assert.equal(editor.get(WORKER_ALIAS).modelID, "acme-v9-flash");
+  assert.equal(editor.get(WORKER_ALIAS).limit.context, 1000000);
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
+
+  applyWorkerAliases(editor, NO_RULE_CONFIG, PEAK_TARGET);
+  const peakVariants = editor.get(WORKER_ALIAS).variants;
+  assert.deepEqual(peakVariants.map((v) => v.id), ["low", "medium", "high"]);
+  assert.deepEqual(peakVariants.map((v) => v.settings.reasoningEffort), ["none", "high", "high"]);
+  assert.notDeepEqual(peakVariants, offPeakVariants);
+  assert.deepEqual(editor.get(WORKER_CAPPED_ALIAS).variants, peakVariants);
+  assert.equal(editor.get(WORKER_ALIAS).settings.reasoningEffort, "high");
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).settings.reasoningEffort, "high");
+  assert.equal(editor.get(WORKER_ALIAS).modelID, "nova-2-turbo");
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).modelID, "nova-2-turbo");
+  assert.equal(editor.get(WORKER_ALIAS).limit.context, 1048576);
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
+});
+
+test("legacy config without variants forces nothing and invalid mappings are ignored", () => {
+  const legacy = configFor();
+  delete legacy.worker.variants;
+  delete legacy.worker.defaultVariant;
+  const catalogVariants = [{ id: "legacy", settings: { reasoningEffort: "legacy-effort" } }];
+  const editor = fakeProviderEditor([{ ...CATALOG[0], settings: { temperature: 0.3 }, variants: catalogVariants }]);
+  applyWorkerAliases(editor, legacy, TARGET);
+  assert.deepEqual(editor.get(WORKER_ALIAS).variants, catalogVariants);
+  assert.deepEqual(editor.get(WORKER_ALIAS).settings, { temperature: 0.3 });
+  assert.equal(editor.get(WORKER_ALIAS).modelID, "acme-v9-flash");
+
+  const plainEditor = fakeProviderEditor(CATALOG);
+  applyWorkerAliases(plainEditor, legacy, TARGET);
+  assert.equal(plainEditor.get(WORKER_ALIAS).variants, undefined);
+  assert.equal(plainEditor.get(WORKER_ALIAS).settings, undefined);
+
+  const broken = configFor({
+    variants: {
+      low: { offPeak: "low", peak: "" },
+      medium: { offPeak: "high", peak: "high" },
+      high: { offPeak: "max", peak: 42 },
+    },
+    defaultVariant: "missing",
+  });
+  const brokenEditor = fakeProviderEditor(CATALOG);
+  applyWorkerAliases(brokenEditor, broken, PEAK_TARGET);
+  const draft = brokenEditor.get(WORKER_ALIAS);
+  assert.deepEqual(draft.variants, [{ id: "medium", settings: { reasoningEffort: "high" } }]);
+  assert.equal(draft.settings, undefined);
 });
 
 test("runtime refresh applies the rule and reports only actual target changes", async () => {
