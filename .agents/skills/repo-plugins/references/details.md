@@ -24,6 +24,9 @@ a stale catalog.
 - Shipped: only `openai`, with the two stable aliases at `272000` / `272000`.
   Providers without a policy — including `opencode-go` — are untouched; its
   uncapped originals and 300k aliases stay as configured.
+- The plugin-owned family aliases are in `familyAliases` (see below), not in
+  global config; keep them in the OpenAI policy's `enabled` list so they stay
+  selectable.
 - `worker` is a separate top-level key, not a policy: the two `provider/model`
   targets, `limit.context` `300000`, the configurable `minutesBefore` buffer
   (shipped `15`), and an **optional** `schedule` object (`timezone: "UTC"`,
@@ -36,9 +39,10 @@ a stale catalog.
 - Refresh is scheduled, not polled: after the setup fetch the plugin sleeps
   until the next state change derived from the rule (leading-buffer start,
   exclusive window end, day boundary) and re-fetches there; with no known
-  schedule it wakes at UTC midnight once a day. Reloads happen only on an
-  actual target change, cleanup clears the pending timeout, and the pure
-  `nextTransition` helper in `policy.mjs` is unit-tested.
+  schedule it wakes at UTC midnight once a day. Each wake refreshes the
+  provider catalog; the model listing reloads only on an actual target
+  change. Cleanup clears the pending timeout, and the pure `nextTransition`
+  helper in `policy.mjs` is unit-tested.
 - `worker.variants` maps the stable IDs `low` / `medium` / `high` to a reasoning
   effort per target slot; `worker.defaultVariant` (`medium`) chooses the effort
   written into each alias's base `settings.reasoningEffort` for the current
@@ -49,6 +53,57 @@ a stale catalog.
   `opencode-go/worker#medium`, `opencode-go/worker#high`. Invalid/missing entries
   are ignored; without `variants` the catalog's own variants are left alone.
   Configure it in `config.json`, never in global config.
+
+## Family latest aliases (`familyAliases`)
+
+The top-level `familyAliases` block has `quotaUrl` (same tracker document as
+`worker.rulesUrl`) and `families`, keyed `providerID/family`. Shipped rules:
+
+```jsonc
+"openai/gpt-luna":  { "alias": "luna-latest-272", "name": "Luna latest (272k)",
+                      "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-.*)?$",
+                      "limit": { "context": 272000, "input": 272000 },
+                      "settings": { "reasoningEffort": "xhigh" } }
+// openai/gpt-terra -> terra-latest-272, same 272000/272000 caps
+// opencode-go/deepseek-flash -> deepseek-flash-latest, no cap
+// opencode-go/hy-flash -> hy-flash-latest, no cap
+```
+
+`versionPattern`'s anchored named `version` group is parsed into numeric
+tuples; no release dates are consulted. `[6]` < `[6,1]`, `[4,1]` < `[5]`,
+`[4]` < `[5]` (Hy4 → Hy5). Selectable candidates must be real registered
+catalog models of that provider with matching `family`, `id === modelID` and
+`type: chat`; active/stable/final releases rank above preview/alpha/beta/rc/
+experimental IDs or statuses. Config/worker aliases and `deprecated` models
+are excluded; unknown statuses are skipped. With no stable candidate the
+previous target is kept and a diagnostic logged. A tie at the top version is
+ambiguous and also keeps the last target. One eligible candidate still yields
+its stable alias.
+
+Free routes require *positive* `unlimited: true` or `quota: "unlimited"` in
+the tracker's `freeModels`, with `fullId` under the same provider, plus family
+match; otherwise they are excluded with a diagnostic. The live tracker
+(`https://ocgo-pricing.all-the.rest/data/latest.json`, checked 2026-12-08)
+declares free models as limited-time and gives no unlimited flag; most free
+IDs are under provider `opencode` (e.g. `opencode/hy4-flash-free`), not
+`opencode-go`, so none is currently eligible. On a same-version paid/unlimited
+tie the unlimited route wins. The worker free-target guard is unchanged.
+
+All four aliases are created in `ctx.provider.transform` by copying the
+chosen catalog definition and overlaying name/modelID, downward-only limit
+ceilings and settings. OpenCode
+re-applies config-declared aliases in a **late** model transform, so an alias
+still present in `opencode.jsonc` would be pinned to its fixed `modelID`. The
+two OpenAI aliases were therefore migrated out of global config (backup first,
+preserve unrelated JSONC); root `model` and all `agents.<role>.model` entries
+stay unchanged. Do not re-add any family alias to global config.
+
+Refresh reuses the single bounded tracker fetch: at setup, then at each
+rule-derived wake (maximum one-day delay). Each wake refreshes the registered
+provider catalog, where family versions are sourced; no per-minute polling.
+A failed fetch keeps the last rule/evidence and therefore the last target.
+`ctx.model.reload()` runs only when a target changes. Setup cleanup clears the
+timer. No session model switching and no `session.switchModel` anywhere.
 
 ## Example config edits
 
@@ -99,16 +154,16 @@ node --test tests/model-allowlist/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
-  [.providerID, .id, (.limit.context|tostring)] | @tsv'
+  [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 opencode api get /api/model | jq -r '
   .data[] | select(.id == "worker" or .id == "worker-300k") |
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
 `opencode plugin list` shows `model-allowlist / local`. The first `jq` filter
-shows under `openai` exactly the two stable aliases at `272000`; the
-`opencode-go` originals and its 300k aliases are unchanged. The second shows
-both worker rows under
+shows under `openai` exactly the two stable aliases at `272000`/`272000`, plus
+under `opencode-go` the `deepseek-flash-latest` / `hy-flash-latest` aliases
+pointing at the top stable family version. The second shows both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule and
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With

@@ -25,5 +25,33 @@
     "defaultVariant": "medium",
     "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
     "schedule": {}
+  },
+  "familyAliases": {
+    "quotaUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
+    "families": {
+      "openai/gpt-luna": {
+        "alias": "luna-latest-272",
+        "name": "Luna latest (272k)",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-.*)?$",
+        "limit": { "context": 272000, "input": 272000 },
+        "settings": { "reasoningEffort": "xhigh" }
+      },
+      "openai/gpt-terra": {
+        "alias": "terra-latest-272",
+        "name": "Terra latest (272k)",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-terra(?:-.*)?$",
+        "limit": { "context": 272000, "input": 272000 }
+      },
+      "opencode-go/deepseek-flash": {
+        "alias": "deepseek-flash-latest",
+        "name": "DeepSeek Flash latest",
+        "versionPattern": "^deepseek-v(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$"
+      },
+      "opencode-go/hy-flash": {
+        "alias": "hy-flash-latest",
+        "name": "Hy Flash latest",
+        "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$"
+      }
+    }
   }
 }

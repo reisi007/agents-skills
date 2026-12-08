@@ -39,6 +39,32 @@ future — OpenAI model is disabled. Providers with no policy (including
 `opencode-go`) are untouched. No `*-free` target; root and every
 `agents.<role>.model` stay on the configured 300k alias.
 
+## Family latest aliases
+
+The plugin also owns four stable picker aliases, keyed
+`provider/family` in `config.json` under `familyAliases`: OpenAI
+`luna-latest-272` / `terra-latest-272` (both capped 272000/272000, the Luna one
+keeping `reasoningEffort: xhigh`) and OpenCode Go `deepseek-flash-latest` /
+`hy-flash-latest` (no invented caps). They forward to the highest **stable
+numeric version** of their family in the **same provider's registered catalog**
+(`gpt-6` < `gpt-6.1`, DeepSeek v4.1 < v5, Hy4 < Hy5). A version comes from the
+anchored config regex's named `version` group on the model ID — never from
+release dates. Prereleases rank below finals, deprecated candidates are excluded,
+unknown/ambiguous candidates fail closed and keep the last good target with a
+diagnostic. A single eligible candidate still gets its alias. Free is eligible
+only with positively verified unlimited quota in the same provider/family; the
+current tracker has none, so Free is excluded.
+
+All four aliases are **plugin-owned**: never declare them in global
+`opencode.jsonc` (its late overlay would pin their `modelID`). The two OpenAI
+entries were migrated out of global config; root and all agent model
+assignments were not changed. Refresh reuses the bounded tracker fetch at
+`quotaUrl` (same URL as `worker.rulesUrl`): setup plus daily/rule-boundary
+wakes, no per-minute polling. Each wake refreshes the registered provider
+catalog; the model listing reloads only on a real target change. Sources that
+fail keep their last valid state. Detail: `references/details.md` and the plugin
+README.
+
 ## Time-aware worker aliases
 
 `worker` and `worker-300k` share one underlying target at a time, so the user does
@@ -119,11 +145,15 @@ node --test tests/model-allowlist/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
-  [.providerID, .id, (.limit.context|tostring)] | @tsv'
+  [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 opencode api get /api/model | jq -r '
   .data[] | select(.id == "worker" or .id == "worker-300k") |
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
+
+Expected: the two OpenAI aliases at `272000/272000`, the two new Go aliases
+forwarding to the top stable family version, worker aliases on one target with
+`worker-300k` capped at `300000`.
 
 Expected results and example config edits: `references/details.md`; full
 operational detail: `.agents/plugins/model-allowlist/README.md`.

@@ -68,7 +68,7 @@ const MODELS = [
 ];
 
 test("config.json: one openai policy with two aliases and 272000 caps", () => {
-  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker"]);
+  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
   assert.deepEqual(Object.keys(CONFIG.policies), ["openai"]);
   const policy = CONFIG.policies.openai;
   assert.deepEqual(policy.enabled, ["luna-latest-272", "terra-latest-272"]);
@@ -223,6 +223,23 @@ test("disabled wins within a provider in both modes", () => {
     undefined,
     "other models stay as catalog provides them",
   );
+});
+
+test("whitelisted aliases are re-enabled after a transform replay hides their template", () => {
+  const models = [
+    { providerID: "openai", id: "luna-latest-272", enabled: false, limit: { context: 500000, input: 500000 } },
+    { providerID: "openai", id: "terra-latest-272", enabled: false, limit: { context: 500000 } },
+    { providerID: "openai", id: "gpt-6-luna", enabled: true, limit: { context: 1000000 } },
+  ];
+  const editor = fakeEditor(models);
+  applyPolicy(editor, CONFIG);
+  assert.equal(editor.drafts.get("openai/luna-latest-272").enabled, true);
+  assert.equal(editor.drafts.get("openai/terra-latest-272").enabled, true);
+  assert.equal(editor.drafts.get("openai/gpt-6-luna").enabled, false);
+  assert.deepEqual(editor.drafts.get("openai/luna-latest-272").limit, {
+    context: 272000,
+    input: 272000,
+  });
 });
 
 test("plugin keeps its id, loads config.json at runtime and wires applyPolicy", () => {

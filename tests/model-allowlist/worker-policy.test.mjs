@@ -153,7 +153,7 @@ const CATALOG = [
 ];
 
 test("config.json ships targets, cap, buffer and rules URL but no rule", () => {
-  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker"]);
+  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
   assert.equal(WORKER.timezone, "UTC");
   assert.equal(WORKER.minutesBefore, 15);
   assert.ok(!Object.hasOwn(WORKER, "pollMs"));
@@ -777,7 +777,11 @@ test("index.ts fetches at setup, schedules one wake, reloads on change and clear
   assert.deepEqual(changed.cleared, [changed.timers[1]], "cleanup clears the pending timeout");
 
   const unchanged = await run([noRule, noRule], true);
-  assert.deepEqual(unchanged.calls.reloads, [], "no reload when the target is unchanged");
+  assert.deepEqual(
+    unchanged.calls.reloads,
+    ["provider"],
+    "refresh the provider catalog but do not reload the model list when unchanged",
+  );
   assert.equal(unchanged.timers.length, 2);
 
   const idle = await run([noRule]);
