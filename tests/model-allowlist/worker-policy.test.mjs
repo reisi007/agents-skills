@@ -8,6 +8,8 @@ import { fileURLToPath } from "node:url";
 import {
   WORKER_ALIAS,
   WORKER_CAPPED_ALIAS,
+  WORKER_ALIAS_NAME,
+  WORKER_CAPPED_ALIAS_NAME,
   WORKER_VARIANT_IDS,
   aliasesForTarget,
   applyWorkerAliases,
@@ -130,6 +132,7 @@ function fakeProviderEditor(models, providerID = "synthetic") {
 const CATALOG = [
   {
     id: "acme-v9-flash",
+    name: "Acme v9 Flash",
     providerID: "synthetic",
     modelID: "acme-v9-flash",
     limit: { context: 1000000, input: 384000 },
@@ -138,6 +141,7 @@ const CATALOG = [
   },
   {
     id: "nova-2-turbo",
+    name: "Nova 2 Turbo",
     providerID: "synthetic",
     modelID: "nova-2-turbo",
     limit: { context: 1048576 },
@@ -368,6 +372,10 @@ test("applyWorkerAliases replays both aliases after a target change", () => {
     assert.deepEqual(draft.cost, { input: 0.5 });
     assert.deepEqual(draft.capabilities, { reasoning: true });
   }
+  assert.equal(editor.get(WORKER_ALIAS).name, WORKER_ALIAS_NAME);
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).name, WORKER_CAPPED_ALIAS_NAME);
+  assert.notEqual(editor.get(WORKER_ALIAS).name, CATALOG[0].name);
+  assert.notEqual(editor.get(WORKER_CAPPED_ALIAS).name, CATALOG[0].name);
   assert.equal(editor.get(WORKER_ALIAS).limit.context, 1000000);
   assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
   assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.input, 384000);
@@ -377,12 +385,18 @@ test("applyWorkerAliases replays both aliases after a target change", () => {
     assert.equal(editor.get(alias).modelID, "nova-2-turbo");
     assert.equal(editor.get(alias).id, alias);
   }
+  assert.equal(editor.get(WORKER_ALIAS).name, WORKER_ALIAS_NAME);
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).name, WORKER_CAPPED_ALIAS_NAME);
+  assert.notEqual(editor.get(WORKER_ALIAS).name, CATALOG[1].name);
+  assert.notEqual(editor.get(WORKER_CAPPED_ALIAS).name, CATALOG[1].name);
   assert.equal(editor.get(WORKER_ALIAS).limit.context, 1048576);
   assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
 
   applyWorkerAliases(editor, NO_RULE_CONFIG, TARGET);
-  for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS])
+  for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS]) {
     assert.equal(editor.get(alias).modelID, "acme-v9-flash");
+    assert.equal(editor.get(alias).name, WORKER_ALIAS === alias ? WORKER_ALIAS_NAME : WORKER_CAPPED_ALIAS_NAME);
+  }
   assert.deepEqual(editor.removals, []);
 });
 

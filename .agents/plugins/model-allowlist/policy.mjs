@@ -72,6 +72,12 @@ export function applyPolicy(editor, config) {
 export const WORKER_ALIAS = "worker"
 export const WORKER_CAPPED_ALIAS = "worker-300k"
 
+// Stable picker labels. The aliases copy the target's catalog definition, so
+// without an explicit name they inherit the target's name and are invisible as
+// separate entries in the model picker. IDs stay plugin-owned and unchanged.
+export const WORKER_ALIAS_NAME = "Worker"
+export const WORKER_CAPPED_ALIAS_NAME = "Worker (300k)"
+
 // "provider/model" -> { providerID, modelID }. Fail closed on bad config.
 export function parseTarget(target) {
   if (typeof target !== "string") throw new Error(`Invalid worker target: ${target}`)
@@ -266,8 +272,9 @@ export function defaultEffortForSlot(workerConfig, slot) {
 
 // The editor body called from ctx.provider.transform. It copies the target's
 // catalog definition so the alias inherits capabilities/cost, then sets the
-// forwarding modelID, the capped alias's limit.context, the stable variant list
-// and the default reasoning effort in base settings (there is no usable
+// distinct picker names, the forwarding modelID, the capped alias's
+// limit.context, the stable variant list and the default reasoning effort in
+// base settings (there is no usable
 // "default" variant ID upstream). Core's editor.models.update resets
 // id/providerID to the alias afterwards.
 export function applyWorkerAliases(editor, config, target) {
@@ -281,6 +288,8 @@ export function applyWorkerAliases(editor, config, target) {
     const base = record?.models?.get(alias.modelID)
     editor.models.update(alias.providerID, alias.aliasID, (draft) => {
       if (base) Object.assign(draft, structuredClone(base))
+      draft.name =
+        alias.aliasID === WORKER_ALIAS ? WORKER_ALIAS_NAME : WORKER_CAPPED_ALIAS_NAME
       draft.modelID = alias.modelID
       if (alias.limit) draft.limit = { ...draft.limit, ...alias.limit }
       if (variants) draft.variants = structuredClone(variants)

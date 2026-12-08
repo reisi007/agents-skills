@@ -96,7 +96,7 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, (.limit.context|tostring)] | @tsv'
 opencode api get /api/model | jq -r '
   .data[] | select(.id == "worker" or .id == "worker-300k") |
-  [.providerID, .id, .modelID, (.limit.context|tostring)] | @tsv'
+  [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
 `opencode plugin list` shows `model-allowlist / local`. The first `jq` filter
@@ -104,7 +104,8 @@ shows under `openai` exactly the two stable aliases at `272000`; the
 `opencode-go` originals and its 300k aliases are unchanged. The second shows
 both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule and
-`worker-300k` at `300000` (`worker` shows the target's own full context). With
+distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
+`300000` (`worker` shows the target's own full context). With
 no runtime rule and no fallback schedule both rows show the same stable target.
 
 See also `update-models/references/provider-allowlist.md` and

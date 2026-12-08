@@ -55,7 +55,8 @@ fixed time rule.
 
 `worker-300k` differs **only** by `limit.context: 300000` in opencode: not a
 separate 300k catalog model, and both aliases always carry the same `modelID`.
-Neither target is a `*-free` model. Targets and cap live under the top-level
+The picker names are `Worker` / `Worker (300k)` (set by the plugin; IDs stay
+`worker` / `worker-300k`). Neither target is a `*-free` model. Targets and cap live under the top-level
 `worker` key in `config.json`; the optional fallback schedule is `worker.schedule`.
 
 These aliases are **plugin-owned**: never declare `worker` or `worker-300k` in
@@ -116,7 +117,7 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, (.limit.context|tostring)] | @tsv'
 opencode api get /api/model | jq -r '
   .data[] | select(.id == "worker" or .id == "worker-300k") |
-  [.providerID, .id, .modelID, (.limit.context|tostring)] | @tsv'
+  [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
 Expected results and example config edits: `references/details.md`; full
