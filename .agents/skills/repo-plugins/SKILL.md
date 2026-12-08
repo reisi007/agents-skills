@@ -84,7 +84,8 @@ resolves a variant ID literally named `default` to "no variant", so that ID
 cannot carry settings: the default is written into each alias's base
 `settings.reasoningEffort` using the mapped `medium` effort for the current
 slot. The three IDs remain real variants, selectable by hand via `/model`
-variant cycling or per call with `worker#low`, `worker#medium` or `worker#high`.
+variant cycling or per call with `opencode-go/worker#low`,
+`opencode-go/worker#medium` or `opencode-go/worker#high`.
 Configure the map in `config.json` only, never in global config. Missing or
 invalid entries are ignored, and a config without `variants` leaves the
 catalog's own variants untouched.

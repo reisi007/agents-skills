@@ -252,6 +252,20 @@ test("isPeakSafe: inclusive hours, leading buffer and exact boundaries", () => {
   assert.equal(isPeakSafe(utc(5, 2, 0), undefined), false);
 });
 
+test("isPeakSafe: a midnight window's buffer is clamped, never wraps into the previous day", () => {
+  const midnight = {
+    timezone: "UTC",
+    days: [0, 1], // Sunday and Monday, so the wrap target is an allowed day
+    windows: [[0, 60]], // minute range 00:00-00:59 inclusive
+    minutesBefore: 30,
+  };
+  assert.equal(isPeakSafe(utc(5, 0, 0), midnight), true, "Mon 00:00 is inside the window");
+  assert.equal(isPeakSafe(utc(5, 0, 59), midnight), true, "Mon 00:59 last window minute");
+  assert.equal(isPeakSafe(utc(5, 1, 0), midnight), false, "Mon 01:00 window ends");
+  assert.equal(isPeakSafe(utc(4, 23, 30), midnight), false, "no wrap to Sun 23:30");
+  assert.equal(isPeakSafe(utc(4, 23, 59), midnight), false, "no wrap to Sun 23:59");
+});
+
 test("isPeakSafe: exhaustive UTC minute sweep over one week", () => {
   // Independent reference: weekdays, whole peak hours 1-4 and 6-10, plus the
   // 15 minutes before each window. Hard-coded rather than calling the helper.

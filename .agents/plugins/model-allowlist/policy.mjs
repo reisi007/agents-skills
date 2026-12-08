@@ -162,13 +162,15 @@ export function resolveSchedule(runtimeDocument, workerConfig) {
 
 // True when the UTC instant is inside a rule day and an inclusive window, or
 // inside the leading buffer of one. Buffer starts are compared on whole
-// minutes, so a 15-minute buffer before 01:00 starts at exactly 00:45.
+// minutes, so a 15-minute buffer before 01:00 starts at exactly 00:45. A
+// window starting at midnight clamps its buffer at 00:00: it must not wrap
+// back into the previous day.
 export function isPeakSafe(dateUtc, schedule) {
   if (!schedule?.days.includes(dateUtc.getUTCDay())) return false
   const minute = dateUtc.getUTCHours() * 60 + dateUtc.getUTCMinutes()
   const before = schedule.minutesBefore ?? 0
   for (const [start, end] of schedule.windows) {
-    if (minute >= start - before && minute < end) return true
+    if (minute >= Math.max(0, start - before) && minute < end) return true
   }
   return false
 }

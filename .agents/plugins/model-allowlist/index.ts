@@ -25,6 +25,8 @@ type WorkerSchedule = {
   minutesBefore: number
   targets: { offPeak: string; peak: string }
   limit: Cap
+  variants?: Record<string, { offPeak?: string; peak?: string }>
+  defaultVariant?: string
   pollMs?: number
   rulesUrl: string
   ruleKey?: string

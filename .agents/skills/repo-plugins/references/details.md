@@ -39,7 +39,8 @@ a stale catalog.
   slot. IDs stay fixed when the target switches; only efforts change. A variant
   literally named `default` cannot hold settings (core treats it as "no
   variant"), so the default lives in base settings. Pick a variant manually with
-  `/model` variant cycling or `worker#low|medium|high`. Invalid/missing entries
+  `/model` variant cycling or a qualified per-call ref — `opencode-go/worker#low`,
+  `opencode-go/worker#medium`, `opencode-go/worker#high`. Invalid/missing entries
   are ignored; without `variants` the catalog's own variants are left alone.
   Configure it in `config.json`, never in global config.
 
@@ -81,7 +82,8 @@ Example — the shipped variant map (effort values only; target IDs stay under
 
 The IDs stay `low` / `medium` / `high`; only the mapped efforts change with the
 targets. The default is base `settings.reasoningEffort` because core ignores a
-variant named `default`; manual selection via `/model` or `worker#low|medium|high`.
+variant named `default`; manual selection via `/model` or a qualified ref —
+`opencode-go/worker#low`, `opencode-go/worker#medium`, `opencode-go/worker#high`.
 After any edit: `opencode service restart`, then the checks below.
 
 ## Expected verification output

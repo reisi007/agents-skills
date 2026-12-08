@@ -154,8 +154,9 @@ every model has variants — check the `models` tool (`query` + `all: true`) bef
 configuring one. The repo plugin's worker aliases carry a configurable
 `low`/`medium`/`high` map keyed by the selected target slot, with `medium` as
 the default; a manual pick stays possible via `/model` variant cycling or a
-per-call `worker#low|medium|high` reference. Configure that map in the plugin's
-`config.json`, never in global config (hidden `repo-plugins` skill).
+per-call qualified reference (`opencode-go/worker#low`,
+`opencode-go/worker#medium` or `opencode-go/worker#high`). Configure that map in
+the plugin's `config.json`, never in global config (hidden `repo-plugins` skill).
 
 **Capping a window.** A window far larger than the work needs compacts late and lets
 the transcript drift. Cap it with an **alias** — `providers.<provider>.models.<id>-<cap>k`,

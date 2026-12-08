@@ -202,8 +202,10 @@ transform therefore writes the mapped `medium` effort into each alias's base
 remain real entries in `variants`.
 
 **Manual selection.** Cycle variants with `/model`, or select one per call with
-`worker#low`, `worker#medium` or `worker#high` (`Model.Ref.variant`). All three
-IDs exist on both aliases at every instant, whatever the current target.
+a provider-qualified reference: `opencode-go/worker#low`,
+`opencode-go/worker#medium` or `opencode-go/worker#high` (`Model.Ref.variant`).
+All three IDs exist on both aliases at every instant, whatever the current
+target.
 
 Invariants: the variant overlay never changes `modelID`, `limit.context` or the
 free-target guard; it performs no session model switching and leaves root and
@@ -299,8 +301,8 @@ Ask for the alias in a prompt; the plugin picks the target from the rule:
 - "Use `worker` for the long background analysis of this repo."
 - "Run this audit with `worker-300k` so the transcript stays inside a 300k
   budget."
-- "Pick `worker#high` for the deepest reasoning, or cycle variants with `/model`
-  to choose `low`, `medium` or `high` by hand."
+- "Pick `opencode-go/worker#high` for the deepest reasoning, or cycle variants
+  with `/model` to choose `low`, `medium` or `high` by hand."
 - "Which model are the worker aliases using right now?" — answer from the
   `jq` output above, not from global `opencode.jsonc`.
 

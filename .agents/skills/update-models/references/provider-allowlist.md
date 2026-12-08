@@ -18,8 +18,10 @@ fallback only, and with neither source both aliases keep one stable target. The
 leading buffer is a configurable policy parameter (shipped 15 minutes). The same
 `worker` block also carries a generic variant map: the stable IDs `low`,
 `medium` and `high` map to a reasoning effort per target slot, `medium` is the
-default, and a manual pick via `/model` variant cycling or `worker#low|medium|high`
-stays possible — configured in `config.json`, never in global config.
+default, and a manual pick via `/model` variant cycling or a qualified ref
+(`opencode-go/worker#low`, `opencode-go/worker#medium`,
+`opencode-go/worker#high`) stays possible — configured in `config.json`, never
+in global config.
 `worker-300k` only adds `limit.context: 300000`. This is **alias forwarding
 inside the plugin**, not a global model switch: root and every
 `agents.<role>.model` stay on the configured 300k alias. Targets and cap live
