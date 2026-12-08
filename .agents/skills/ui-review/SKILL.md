@@ -1,6 +1,6 @@
 ---
 name: UI Review
-description: 'TRIGGER on UI review/improvement/screenshot requests or checking the visual state of an app (web or native): capture views and states, analyze them against a checklist (the configured model is vision-capable — no vision subagent needed), then let findings drive fixes.'
+description: 'TRIGGER on UI/UX review, improvement, screenshot requests or checking the visual state of an app (web or native): capture views × states, vision-analyze against a checklist (model is vision-capable), trace task flows, verify verdicts with a second agent, then let findings drive fixes.'
 ---
 
 # UI Review — repeatable visual QA loop
@@ -82,18 +82,43 @@ contrast, an inconsistent gap, an unreadable downscaled region — re-read the i
 with one concrete question in mind ("is this gap consistent across these three
 cards?"). Do not guess, and do not pad the report with low-confidence findings.
 
-## Step 3 — Findings report
+## Step 3 — UX flow review
 
-Consolidate every batch into a single findings report using the template in
+A beautiful screen can still contain a broken task. Review the **whole user
+flow**, not only the isolated view:
+
+1. Inventory every task that changes state or produces an artifact (create,
+   edit, correct, delete, export, sign, mark paid, generate a receipt, …).
+2. Trace each task from its entry point through frontend handler, API helper,
+   route, controller and service/model to the final stored state. Apply
+   `references/ux-review-checklist.md` and fill one
+   `references/ux-flow-template.md` per task.
+3. Check defaults, derived values, validation, background side effects,
+   idempotency, failure/recovery, accessibility and domain invariants.
+4. Give every flow an **OK / IMPROVE / BLOCKER** verdict with cited evidence.
+5. Have a **different agent independently verify** the non-OK verdicts and at
+   least one OK flow. Use the prompts in `references/ux-review-prompt.md`; give
+   the verifier the report path and source evidence, not a conclusion to
+   rubber-stamp. Record agreements, disagreements and missed risks.
+
+The pixel/vision analysis stays with the vision-capable main agent unless the
+consuming project explicitly permits a visual subagent. The second agent
+verifies behavior, sequence and evidence. An unresolved disagreement requires
+reproduction or an owner decision; it is never averaged into a pass.
+
+## Step 4 — Findings report
+
+Consolidate visual and flow findings into a single report using the template in
 `references/findings-report.md` (columns `Id | Severity | Status | Owner |
 Ticket | File:Line | Screenshot | Finding | Suggested fix`). Assign each finding
 a severity from the **canonical vocabulary** (`ratchet-gates`,
 `references/vocabulary.md`); the render criteria that put a defect into which
 level live in `references/findings-report.md` — cite them, do not restate them.
+Include the independent UX verification matrix and its final recommendation.
 
-`critical` and `high` findings **block** an `APPROVED` verdict for a view.
+`critical` and `high` findings **block** an `APPROVED` verdict for a view or flow.
 
-## Step 4 — Fix & verify
+## Step 5 — Fix & verify
 
 Delegate fixes following the repo's `AGENTS.md` delegation rules (implementer +
 separate verifier). After a change:
@@ -103,7 +128,8 @@ separate verifier). After a change:
 2. Compare **old vs new** images (diff) yourself and confirm the finding is
    resolved (or a NEW issue appeared) — re-read the images if the difference is
    too fine-grained to call confidently.
-3. Re-verify the whole affected batch before closing the loop.
+3. Re-run the affected flow tests and have the verifier re-check the corrected
+   paths. Re-verify the whole affected batch before closing the loop.
 
 ## Adding views / states
 
@@ -116,7 +142,13 @@ keep login-bearing seeds cached per worker (see the Playwright adapter).
 
 ## Reference files
 
-- `references/ui-review-checklist.md` — the checklist applied to each batch.
+- `references/ui-review-checklist.md` — the visual checklist applied to each batch.
+- `references/ux-review-checklist.md` — the task/flow checklist (sequence,
+  defaults, recovery, background effects, accessibility, invariants).
+- `references/ux-flow-template.md` — one-flow analysis template with independent
+  verification block.
+- `references/ux-review-prompt.md` — copyable analyzer and independent verifier
+  prompts plus handoff rules.
 - `references/findings-report.md` — findings template + severity criteria.
 - `references/adapters/playwright/harness.md` — Playwright capture harness.
 - `references/adapters/playwright/templates/` — copyable Playwright starting points.
