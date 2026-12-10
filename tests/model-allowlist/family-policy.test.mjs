@@ -105,8 +105,8 @@ test("config.json owns four provider/family rules; arrays are the shipped ones",
   assert.deepEqual(FAMILIES["openai/gpt-luna"].limit, { context: 272000, input: 272000 });
   assert.deepEqual(FAMILIES["openai/gpt-terra"].limit, { context: 272000, input: 272000 });
   assert.equal(FAMILIES["openai/gpt-luna"].settings.reasoningEffort, "xhigh");
-  assert.equal(FAMILIES["opencode-go/hy-flash"].limit, undefined, "no invented caps");
-  assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit, undefined, "no invented caps");
+  assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 300000, "capped by the device config");
+  assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit.context, 300000, "capped by the device config");
   // Same-family IDs are not hardcoded: each rule is a config pattern.
   for (const rule of Object.values(FAMILIES))
     assert.match(rule.versionPattern, /\(\?<version>/);

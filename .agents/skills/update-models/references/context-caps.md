@@ -37,8 +37,13 @@ Example — substitute the catalog models the config actually selects:
 
 The global config selects its configured 300k alias at **300,000** for the root
 default and all agents (`plan`, `build`, `general`, `explore`). The other
-config-declared 300k alias is kept selectable but no role has picked it since
-2026-12-01; its cap was raised from 250k on 2026-11-18. Both catalog windows
+300k alias is kept selectable but no role has picked it since
+2026-12-01; its cap was raised from 250k on 2026-11-18. Since 2026-12-08 both
+device aliases are plugin-owned `*-latest` aliases (`hy-flash-latest` selected,
+`deepseek-flash-latest` selectable) that auto-forward to the newest stable
+family version; the config-declared form above remains the generic
+fixed-model mechanism and must not redeclare a plugin-owned latest alias
+(the config overlay would pin its `modelID`). Both catalog windows
 stay selectable uncapped in `/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
@@ -98,9 +103,9 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   configured 300k alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two 300k aliases are declared
-  in the global config; one is used by root and all roles, plus the plugin-owned
-  `worker-300k`; a ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two plugin-owned 300k
+  `*-latest` aliases exist (one used by root and all roles), plus the
+  plugin-owned `worker-300k`; a ladder of every size is clutter.
 
 ## Alternative, and verify
 

@@ -44,13 +44,15 @@
       },
       "opencode-go/deepseek-flash": {
         "alias": "deepseek-flash-latest",
-        "name": "DeepSeek Flash latest",
-        "versionPattern": "^deepseek-v(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$"
+        "name": "DeepSeek Flash latest (300k)",
+        "versionPattern": "^deepseek-v(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
+        "limit": { "context": 300000 }
       },
       "opencode-go/hy-flash": {
         "alias": "hy-flash-latest",
-        "name": "Hy Flash latest",
-        "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$"
+        "name": "Hy Flash latest (300k)",
+        "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
+        "limit": { "context": 300000 }
       }
     }
   }
