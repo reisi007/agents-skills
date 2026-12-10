@@ -245,7 +245,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `project-gates` | rollout of the canonical agent-rule gates into a project (fragment, baseline, hook, CI) |
 | `react-i18n` | German React+Vite UI with Lingui; extract/compile gate |
 | `ratchet-gates` | quality gates as ratchets: monotonic baselines, fast/slow check tiers, docs generated from data |
-| `security-review` | commissioned security review: enumerate surfaces, prove findings, close all in waves |
+| `security-review` | commissioned security review: enumerate surfaces, prove findings, close all in waves; also auto-triggered diff-scoped from build-verify Step 4 |
 | `skills-marker` | per-project skills cursor `AGENTS.skills.md` (which commit was checked) |
 | `tailscale-serve` | expose a local dev server on the tailnet via `tailscale serve` |
 | `web-audit` | full live-site audit (SEO, images, performance) → self-contained archive |

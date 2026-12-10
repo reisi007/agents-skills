@@ -25,6 +25,12 @@ Open when briefing the verifier (flow Step 4: the review of the unpushed range).
   from the canonical vocabulary (`ratchet-gates`, `references/vocabulary.md`).
   `critical`/`high` block `APPROVED` and become their own fix tasks. A verdict
   without a complete findings report is not accepted.
+- **Triggered specialists run beside it, not instead of it** — when Step 4
+  triggers them (trigger table: [`specialist-reviews.md`](specialist-reviews.md)),
+  each specialist gets this same contract over the same range with its own
+  checklist, dispatched in parallel; all findings merge into the one Step-5
+  fix round. The sessions run together, gate re-runs (below) stay sequential —
+  no two reviewers run the same gate.
 - Every run is explicitly flagged. Without a reference to the previous round, a
   redo run cannot tell whether a finding was fixed or merely moved — so on
   `nach-verify: true` the verifier reports per prior-round finding: `fixed` or
@@ -64,6 +70,7 @@ Project: <path>   Task: <what>
 nach-verify: false
 Range: git diff origin/main...HEAD  (list the commits you saw)
 Gates reported: <command — result, with the quoted output>
+Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
 
 Check: the range against the commission — completeness, smallest change, does it
 belong here; the gates only under one of the four exceptions above.
@@ -80,6 +87,7 @@ Previous round: <last verdict + finding list>
 Range: git diff origin/main...HEAD  (the amended range, not the delta since
   the last review — a fix that moved the finding shows only there)
 Gates reported: <command — result, with the quoted output>
+Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
 
 Check: the range against the commission; the gates only under one of the four
 exceptions above.
