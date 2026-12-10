@@ -136,6 +136,11 @@ check and slowly turns the independent review into a co-review. Continuing a
 session is admissible only for a **fix round inside the same task** that the
 session itself implemented.
 
+**Always dispatch the verifier in the model's highest variant** (the top
+reasoning tier the chosen model offers — `#max` where it has one, whatever the
+top tier is called) — the review is the one place where the strongest reasoning
+setting pays for itself; never the default variant. (User rule 2026-12-10.)
+
 ## Step 5 — redo after CHANGES REQUIRED
 
 Fix, amend, re-review the **range** (not the last diff):
