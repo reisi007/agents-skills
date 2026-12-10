@@ -6,8 +6,8 @@ model picker**. The root `model` and every `agents.<role>.model` stay on the
 configured 300k alias; `namespaceRule: opencode-go-only` in
 `model-preferences.md` is unchanged. The local plugin is **provider-scoped by
 configuration**: only providers with a policy are touched; `opencode-go` has
-none, so its uncapped originals and its 300k aliases stay exactly as the global
-config/catalog provide them.
+none, so its catalog models stay untouched by any policy — its 300k aliases
+are the plugin-owned `*-latest` aliases from the `familyAliases` rules.
 
 The same versioned plugin also owns two **time-aware** aliases, `worker` and
 `worker-300k` (issue #59): both forward to the same target at any moment, chosen
@@ -32,14 +32,16 @@ and would pin their `modelID`). See the plugin README for details and checks.
 
 ## Rule
 
-- Two **stable** aliases: their IDs never change; `modelID` is the real model
-  registered with OpenAI. Upgrading means changing `modelID` (the forwarding
-  target) and nothing else.
+- Two **stable** aliases: their IDs never change; the plugin-owned alias
+  definition copies the selected catalog model's `modelID`. Upgrading means
+  nothing here: the plugin re-selects the newest stable version of each family
+  on every catalog refresh (see `familyAliases` in the plugin README). Do not
+  pin a target by declaring the alias in the global config.
 - Cap: `limit.context: 272000` and `limit.input: 272000` on both aliases.
   272,000 is the **target context length** here: beyond it the cost doubles, so
-  this is a client-side budget, not a provider-enforced window. One catalog
-  input is 500000 and must be lowered when the context shrinks; the other is
-  already 272000. `limit.output: 128000` is inherited. Alias, not variant,
+  this is a client-side budget, not a provider-enforced window. The catalog
+  inputs (922000 in today's catalog) exceed it and are lowered together with
+  the context. `limit.output: 128000` is inherited. Alias, not variant,
   downward only — see `references/context-caps.md`.
 - **OpenAI-only fail-closed filter**: the local plugin disables every OpenAI
   model not on the allowlist, including models published later. Providers
@@ -47,11 +49,15 @@ and would pin their `modelID`). See the plugin README for details and checks.
   `disabled: true` denylist in `opencode.jsonc` is needed. The versioned plugin
   (plus its installation README): `.agents/plugins/model-allowlist/`.
 - `.agents/plugins/model-allowlist/config.json` is the source of truth for the
-  **plugin decision**: one entry per provider under `policies`, its model keys
-  and its caps. The global `opencode.jsonc` defines the selectable alias
-  entries and must agree with it. Ours configures only `openai`: `enabled`
-  holds the two stable alias IDs, `disabled: []`, and both aliases capped at
-  `context: 272000, input: 272000`.
+  **plugin decision** and for the alias definitions themselves: one entry per
+  provider under `policies`, its model keys and its caps, plus one
+  `familyAliases` rule per latest alias. The global `opencode.jsonc` declares
+  **no** alias entries for `openai` — only the empty `"openai": {}` entry that
+  keeps the provider active (a config-declared alias would be re-applied after
+  the plugin transform and pin its `modelID`). Ours configures only `openai`:
+  `enabled` holds the two stable alias IDs, `disabled: []`, and both aliases
+  capped at `context: 272000, input: 272000` — the same caps as in the
+  `familyAliases` rules.
 - White/blacklist are config edits there, not code edits (see below).
   Re-verify after every OpenCode upgrade and when the catalog changes — a
   plugin API change can silently break a transform.
@@ -71,7 +77,8 @@ and would pin their `modelID`). See the plugin README for details and checks.
 - **`limits`** are per provider and per model: downward-only `Math.min`
   ceilings on `limit.context` and `limit.input`; unlisted models are untouched.
 - `opencode-go` is intentionally not configured here: restrict it in the web
-  interface instead. Its uncapped originals and 300k aliases stay selectable.
+  interface instead. Its uncapped originals and its plugin-owned 300k
+  `*-latest` aliases stay selectable.
 
 ## Why a plugin, not V1 `whitelist` or config-only (verified 2026-12-07, v2.4.5)
 
@@ -113,11 +120,17 @@ The full step-by-step guide, config snippet and troubleshooting live in
 
    Remove any older machine copy under `~/.config/opencode/plugins/` so the ID
    is not registered twice. Configured local paths must be directories.
-2. Put only the two 272k aliases in `providers.openai.models` (see README).
+2. Declare **nothing** for the aliases in `providers.openai.models` — they are
+   plugin-owned; keep only the empty `"openai": {}` entry that keeps the
+   provider active (see the plugin README, "Why these aliases are
+   plugin-owned").
 3. `opencode service restart` — a plain `reload` can report a stale catalog.
 
-**Forwarding** = change only `modelID` in the config to a newer real OpenAI
-model ID; alias names, cap, plugin and role assignments stay. **Whitelist** =
+**Forwarding** is automatic: each wake refreshes the registered provider
+catalog and the plugin re-selects the newest stable `gpt-luna` / `gpt-terra`
+version; alias names, caps, plugin and role assignments stay untouched. There
+is no `modelID` to edit — declaring the alias in the global config would pin
+one. **Whitelist** =
 a provider's `config.json` policy has a non-empty `enabled`. **Blacklist** =
 that provider's `enabled: []` plus IDs in `disabled`; `disabled` wins in both
 modes. Add or disable a model by editing `config.json` only.
@@ -134,7 +147,8 @@ opencode api get /api/model | jq -r '
 Expected: exactly two enabled `openai` rows — the two stable aliases at `272000`
 each — despite **no** `disabled` entries in the config. That is the
 OpenAI-scoped fail-closed proof. `opencode-go` rows are unchanged: the uncapped
-originals and the two config-declared 300k aliases stay enabled. The plugin-owned
+originals and the two plugin-owned `*-latest` aliases — capped at 300000
+context in their `familyAliases` rules — stay enabled. The plugin-owned
 `worker` / `worker-300k` rows also appear; both share the currently applicable
 target's `modelID`, and only `worker-300k` is capped at 300000.
 The policy is also unit-tested with a fake editor
@@ -143,15 +157,20 @@ re-run it after changing `config.json` or the transform.
 
 ## Paste-ready prompt for a fresh device
 
-Example — confirm the IDs against the catalog before pasting:
+Example — confirm the current forwarding targets against the catalog before pasting:
 
 ```text
-Apply the standing OpenAI model rule during initial setup. Add the stable
-aliases `luna-latest-272` (`modelID: gpt-6-luna`) and `terra-latest-272`
-(`modelID: gpt-6.1-terra`) under `providers.openai.models` in the global
-`opencode.jsonc`, each with `limit.context` and `limit.input` = 272000, and no
-other model entries. Keep `settings.reasoningEffort: xhigh` on the first alias —
-a model setting, not a variant; variants are allowed and configurable.
+Apply the standing OpenAI model rule during initial setup. The two stable
+aliases `luna-latest-272` and `terra-latest-272` are plugin-owned: the
+`model-allowlist` plugin creates them from its `familyAliases` rules
+(`openai/gpt-luna`, `openai/gpt-terra`) and auto-forwards each to the newest
+stable catalog version (today `gpt-6-luna` / `gpt-6.1-terra`), capped at
+`limit.context` and `limit.input` = 272000, with
+`settings.reasoningEffort: xhigh` on the Luna alias — model settings, not
+variants; variants are allowed and configurable. Do NOT declare the aliases
+under `providers.openai.models` in the global `opencode.jsonc` (the config
+overlay runs after plugin transforms and would pin the `modelID`); keep only
+the empty `"openai": {}` entry so the provider stays active.
 Point the global `plugins` array at the repo directory
 `/absolute/path/to/agents-skills/.agents/plugins/model-allowlist` (absolute
 path, no copy or symlink), remove any older machine copy, and read its README
@@ -160,8 +179,9 @@ plugin decision: `policies.openai.enabled` holds the two alias IDs
 (whitelist; empty = blacklist mode, `disabled` hides individual IDs) and
 `policies.openai.limits` keeps both at 272000. Only `openai` has a policy:
 every other/future OpenAI model is disabled, while `opencode-go` models —
-including the uncapped originals and the 300k aliases — stay as configured
-and can be restricted in the web interface instead.
+including the uncapped originals and the plugin-owned 300k `*-latest`
+aliases — stay as configured and can be restricted in the web interface
+instead.
 Do not touch any role assignment — root, plan, build, general and explore
 stay on the configured 300k alias. Record the rule in
 `model-preferences.md` (`openaiProvider`), restart the service, and confirm

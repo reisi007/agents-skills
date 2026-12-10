@@ -56,14 +56,17 @@ Four rules, keyed `"providerID/family"`:
 |---|---|---|---|
 | `openai/gpt-luna` | `luna-latest-272` | Luna latest (272k) | context/input 272000 |
 | `openai/gpt-terra` | `terra-latest-272` | Terra latest (272k) | context/input 272000 |
-| `opencode-go/deepseek-flash` | `deepseek-flash-latest` | DeepSeek Flash latest | target's own catalog limit |
-| `opencode-go/hy-flash` | `hy-flash-latest` | Hy Flash latest | target's own catalog limit |
+| `opencode-go/deepseek-flash` | `deepseek-flash-latest` | DeepSeek Flash latest (300k) | context 300000 |
+| `opencode-go/hy-flash` | `hy-flash-latest` | Hy Flash latest (300k) | context 300000 |
 
 Each rule carries `alias`, `name`, a `versionPattern` (a regex with a named
-`version` group) and optional `limit` / `settings` overlays. Only the two
-OpenAI rules have caps; `luna-latest-272` also keeps
-`settings.reasoningEffort: "xhigh"`. Add another family by adding one key — no
-plugin code change is needed.
+`version` group) and optional `limit` / `settings` overlays. The two OpenAI
+rules and this device's two Go rules carry caps; `luna-latest-272` also keeps
+`settings.reasoningEffort: "xhigh"`. The OpenAI rules cap `limit.context`
+**and** `limit.input` (272000 each); the Go rules cap `limit.context` only
+(300000), so their `input` stays the target's own. `output` stays inherited
+everywhere. Add another family by adding
+one key — no plugin code change is needed.
 
 Selection, in order:
 
