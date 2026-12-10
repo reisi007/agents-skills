@@ -21,7 +21,7 @@ machine/project online.
 | File | Purpose |
 |---|---|
 | `~/.config/opencode/opencode.jsonc` | Global OpenCode config: permissions, agents, MCP servers, `skills` array |
-| `~/.config/opencode/AGENTS.md` | Global agent instructions (CodeGraph usage block, …) |
+| `~/.config/opencode/AGENTS.md` | Global agent instructions (host facts + working-rules pointer, …) |
 | `~/dev/agents-skills/` | **Central skills repo** (GitHub `reisi007/agents-skills`) — the only home of own skills |
 | `~/.agents/skills/` | Cross-agent compat source for third-party/official skills (daisyui, find-skills, opentui) — NOT for own skills. Project-specific skills are **not** symlinked in here (symlinks for `blog-beitrag`/`testimonial` removed 2026-10-17): they are found through the project's own `.agents/skills/` and would otherwise load into every unrelated session. |
 | `~/.config/opencode/commands/` | Slash commands: one file per command, `~/.config/opencode/commands/<name>.md`, filename = command name; body = prompt template, `$ARGUMENTS` = the argument string (templates do **not** expand `@path`). The **versioned source/template** for own commands lives in the repo under `.agents/commands/`; the machine files are **created by the agent** from those templates (a copy of the file contents), **not** by the user and **not** via symlink. Two own commands: `update-models` and `security-review`. New commands still appear only on explicit request (user rule 2026-10-17) — rare flows go through `/skills` (§7) instead. |
@@ -46,28 +46,31 @@ can consume the same dir.
 
 A skill is **trigger-based**: its `description` has to match before its body is
 read. That is the right mechanism for detail that is only needed sometimes, and
-the wrong one for a rule that must hold in *every* session (e.g. the question
-rule: every question to the user goes through the `question` tool). A rule that
-lives only in a skill is a rule that gets skipped exactly when it is
-inconvenient.
+the wrong one for a rule that must hold in *every* session (e.g. a host RAM
+limit: one heavy run at a time). A rule that lives only in a skill is a rule
+that gets skipped exactly when it is inconvenient.
 
 For those there is no config key in use: the global `opencode.jsonc` carries
 **no `instructions` key**. The only way into a session is text **inlined into
-an `AGENTS.md`** (global or project) — a rule file that is never inlined
-delivers nothing (verbatim: `references/snippets.md` §2).
+an `AGENTS.md`** (global or project) — a rule file that is never inlined (or
+pointed at, see below) delivers nothing (verbatim: `references/snippets.md` §2).
 
 **What is actually always-on is rule text inlined into an `AGENTS.md`.** The
-global `~/.config/opencode/AGENTS.md` carries the CodeGraph block, three
-general working principles, the question rule and a short section with this
-machine's host facts. The question rule there is the **short form** of the
-duty; `ask.md` in `.agents/rules/` is its source and carries the reasoning. The
+global `~/.config/opencode/AGENTS.md` is kept near-empty: a pointer to
+`.agents/rules/working-rules.md` and this machine's host facts only
+(2026-12-10 slimming — the CodeGraph block went because the MCP server's
+instructions already reach every session, and the former question rule was
+discontinued). The pointer is pointer-led retrieval, the one documented
+exception to inlining: OpenCode does not auto-load the target file, so the
+duty is on the agent to read it when a session touches those topics. The
 build/verify minimum is **not** in it — that flow reaches a session on demand
 through a skill, whose `description` is the trigger.
 
-- **The inline may be a short form — not a transcript.** The global `AGENTS.md`
-  states the question duty in one line; the reasoning lives in `ask.md`. Judge
-  drift by the **duty**, not by wording: a text diff against the source is **not**
-  drift, and the short form must not be re-expanded to match the source.
+- **The inline may be a short form — not a transcript.** Where a duty is
+  inlined, state it in one line; the reasoning lives in the source rule file.
+  Judge drift by the **duty**, not by wording: a text diff against the source
+  is **not** drift, and the short form must not be re-expanded to match the
+  source.
 - **Rule file = the versioned source, not the delivery path.** `.agents/rules/`
   holds the short, absolute minimum — one screen, no examples, no history;
   `.agents/skills/` carries the detail with reasoning, tables and evidence. The
@@ -149,9 +152,9 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   clone `git@github.com:reisi007/agents-skills.git`, wire the `skills` array
   (§2) in the global `opencode.jsonc` (or symlink `~/.config/opencode/skills` →
   repo dir — that is the *skills* wiring only; commands are copied, not
-  symlinked). No config key carries the always-on text (§2a) — it is inlined
-  in the global `~/.config/opencode/AGENTS.md` (CodeGraph block, working
-  principles, question rule, host facts). codegraph is declared once as a
+  symlinked). No config key carries the always-on text (§2a) — the global
+  `~/.config/opencode/AGENTS.md` stays near-empty: host facts plus the
+  pointer to `.agents/rules/working-rules.md`. codegraph is declared once as a
   **global MCP server** (§3) — no per-project MCP entry for it.
   Create/refresh the own slash commands from the repo templates under
   `.agents/commands/` into `~/.config/opencode/commands/` (§1): create the
@@ -219,7 +222,7 @@ footer and the `nach-verify` flag apply as in every other repo.
 | Skills | Location |
 |---|---|
 | Own skills (`ui-review`, `codegraph-project-setup`, `agent-config`, …) | `agents-skills/.agents/skills/` only |
-| Rule files (`ask`, `build-verify`) | `agents-skills/.agents/rules/` only — always-on only where their text is inlined into an `AGENTS.md` (§2a) |
+| Rule files (`build-verify`, `working-rules`) | `agents-skills/.agents/rules/` only — always-on only where their text is inlined into an `AGENTS.md` (§2a) |
 | Official/third-party packs installed by tools (daisyui, find-skills, stripe-*, …) | where the installer put them (`~/.agents/skills`, project `.agents/skills`, …) — not in agents-skills |
 | Project-specific skills (nx-*, blog-beitrag, testimonial, …) | their project — not in agents-skills |
 
@@ -266,7 +269,7 @@ setup if the source moved under you:
 | Changed path | Setup step to re-check |
 |---|---|
 | `.agents/rules/*` (new) | nothing is auto-wired: the rule reaches a session only if its text is inlined into an `AGENTS.md` (global or project) or a skill trigger covers it — no config key carries it (§2a), so an inlined-nowhere rule **silently contributes nothing** |
-| `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. The question rule (from `ask.md`) sits in the global `~/.config/opencode/AGENTS.md` as a deliberate short form, **not** a verbatim copy: a wording diff against `ask.md` is **not** drift, and re-expanding the short form to match the source is the mistake this row prevents. `build-verify.md` has no inline copy |
+| `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. Where an inline is a deliberate short form, a wording diff against the source is **not** drift, and re-expanding it to match the source is the mistake this row prevents. `build-verify.md` has no inline copy; `working-rules.md` is pointer-led from the global `AGENTS.md` — read the file when a session touches its topics (§2a; user decision 2026-12-10) |
 | `.agents/skills/*` (new skill) | nothing to wire (the dir is already registered) — but verify the skill resolves in a fresh session |
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
 | `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows the two plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias and verification procedure |

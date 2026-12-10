@@ -16,7 +16,6 @@ agents-skills/
 ├── .github/ISSUE_TEMPLATE/  ← open-work issue forms
 ├── .github/PULL_REQUEST_TEMPLATE.md  ← PR body: issue, verification, check
 ├── .agents/rules/            ← rule files; always-on only where inlined into an `AGENTS.md`
-│   ├── ask.md                ← questions: always via the question tool, answers suggested
 │   ├── build-verify.md       ← push flow: pull, implement, commit, review the range, push
 │   └── working-rules.md      ← standing rules: no own slash commands; GitHub Issues are the tracker
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
@@ -116,7 +115,9 @@ end), commit and push — then the **agent** copies it into
 
 For a rule that should hold in **every** session (not only on a trigger): keep the
 file in `.agents/rules/` and inline its duty (short form) into an `AGENTS.md` (global or
-project) — no config key delivers rule text. Details in skill `agent-config`.
+project) — no config key delivers rule text. The one documented exception is a pointer
+line in the global `AGENTS.md` that sends the agent to read the file (pointer-led
+retrieval, `agent-config` §2a). Details in skill `agent-config`.
 
 ## Ownership rules
 
