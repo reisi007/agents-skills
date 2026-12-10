@@ -19,6 +19,8 @@ mechanism pages:
 | [Timeouts](https://playwright.dev/docs/test-timeouts) | `globalTimeout`, per-test `timeout` (default 30 s), `--timeout` |
 | [GitHub-hosted runners reference](https://docs.github.com/en/actions/reference/runners/github-hosted-runners) | runner sizing depends on repo visibility; measure `nproc` in the job |
 | [Release notes 1.63](https://playwright.dev/docs/release-notes#version-163) | the minimum version this skill requires — `lock:` ships there |
+| [Release notes 1.64](https://playwright.dev/docs/release-notes#version-164) | `test.describe.configure({ lock })`, `--shuffle`, `testProject.default` |
+| [Release notes 1.65](https://playwright.dev/docs/release-notes#version-165) | built-in `-exclusive-` lock, `failures` reporter |
 
 **An order of magnitude, not a source:** "a worker is not a core, ~1–1.5
 cores". Chromium is a multi-process browser (browser, renderer, GPU process);
@@ -59,49 +61,34 @@ a pin in the workflow. The mutex part of the suite (the still-open DB-state
 accumulation between specs named in the docblock) would be the actual lock
 candidate.
 
-## Case 2 — `portal.reisinger.pictures`: the pattern this skill replaces
+## Case 2 — `portal.reisinger.pictures`: lock + reset, measured
 
-**Status: applies, not yet implemented — an open finding, not done.**
-Nothing was executed; this case is read from files only.
+**Status: version requirement met, locks not yet declared — implementation in progress (#432).**
 
-| Matrix entry | `--workers` | Line |
-|---|---|---|
-| Desktop 1/3 | 2 | `.github/workflows/ci.yml:258` |
-| **Desktop 2/3** | **1** | `.github/workflows/ci.yml:259` |
-| Desktop 3/3 | 2 | `.github/workflows/ci.yml:260` |
-| Mobile 1/3 | 2 | `.github/workflows/ci.yml:261` |
-| **Mobile 2/3** | **1** | `.github/workflows/ci.yml:262` |
-| Mobile 3/3 | 2 | `.github/workflows/ci.yml:263` |
-| **serial (isolated suites)** | **1** | `.github/workflows/ci.yml:264` |
+Measured on 2026-12-10 against a live local stack (backend `:8001`, frontend `:4321`):
 
-- Seven entries: six sharded ones carrying the same `--grep-invert` over five
-  suites, the seventh running exactly those five via `--grep`, serially. The
-  same specs run as **their own matrix entry** and in the other six **not at
-  all** (`.github/workflows/ci.yml:258-264`).
-- The documented reason for the serial entry is a **mutex**:
-  `billing-details` writes global, brand-wide bank-data settings; desktop
-  **and** mobile shards run the same tests in parallel against the same DB and
-  overwrite each other (`.github/workflows/ci.yml:216-221`). Exactly the case
-  for a named lock.
-- The board suites collide on shared board/settings state, and two of the five
-  specs additionally use serial test mode (`.github/workflows/ci.yml:212-215`).
-- `fullyParallel: true` is already in the config — the lock precondition would
-  hold (`frontend/playwright.config.ts:9`).
-- Shared IP is documented here too, this time for Cloudflare: all E2E workers
-  use the same runner IP, so the IP threshold stays high
-  (`.github/workflows/ci.yml:276-277`) — a **rate** case, not a mutex.
-- The workflow notes itself that `--shard` distributes by file order, not
-  runtime (`.github/workflows/ci.yml:255-257`), and that the chosen worker
-  counts are a reduction decision for the current suite, not a guarantee
-  (`.github/workflows/ci.yml:249-254`).
-- `@playwright/test` is on `^1.62.1` — locks need **a bump to the minimum
-  version first** (`frontend/package.json:71`).
+- `@playwright/test` is `^1.65.1`, installed **1.65.1** (`frontend/package.json:70`) — the 1.63
+  lock requirement is met without a bump; `lock?: string | string[]` is present in
+  `node_modules/.pnpm/playwright@1.65.1/node_modules/playwright/types/test.d.ts:2789`.
+- `fullyParallel: true` (`frontend/playwright.config.ts:19`) — the lock precondition holds.
+- Matrix: 18 entries (8 device groups × `--shard=1/2|2/2`, plus `serial (isolated suites)` and
+  `EA (Monatszustand)`), union measured `896 = 896` via `playwright --list`. The serial entries
+  exist for **mutex** resources: `billing-details` writes brand-wide bank settings, the board
+  suites share board/settings state (`.github/workflows/ci.yml`).
+- **Accumulation case, measured:** `ea-signature-upload.spec.ts:222` failed with
+  `before.signature.signed_pdf === true` although it expects an untouched month — an earlier run
+  had signed month 09. `ea-month-close-receipts` was blocked not by receipts but by the `SV-9225`
+  quarter check that other specs create in June. Month collisions: 5 (4 specs), 3 (4 specs), 11
+  (3 specs), 2/6/8/9/10 (2 each).
+- The 14-spec local rerun was `44 passed, 2 skipped, 1 failed` — the single failure was the
+  accumulation above, not a concurrency collision. A lock alone would **not** have fixed it.
+- Not yet in place: `/api/test/ea/reset-month|reset-year` (local/testing only, modelled on
+  `/test/ea/sign-document`, `backend/routes/api.php:139`), and the named locks
+  (`ea-month-<year>-<MM>`, `ea-number-series-<year>`, `billing-details`, `brand-settings`).
 
-If the repo takes this on (not commissioned): the seventh matrix entry plus the
-`--grep-invert` carve-out in the other six is replaceable with a lock on the
-five specs and `--workers` on all seven. The open question is the size
-difference between shards (the 2/3 entry is client/checkout-heavy) — worker
-count does not compensate for that; either isolation or a different split does.
+Replaces this skill's earlier read-only claim that the version bump was still pending. The
+remaining open question is only the shard-size trade-off (worker count does not compensate for an
+uneven split); correctness is covered by locks + reset.
 
 ## Measured incidents
 
@@ -116,8 +103,11 @@ count does not compensate for that; either isolation or a different split does.
 - **Whether a lock would help in either suite.** Not decidable without a
   `retries: 0` measurement and a classification of the failure rate (mutex or
   rate) — and not claimed here.
-- **A green run after a migration.** Nothing was executed, nothing changed, no
-  `git` command issued; this skill was built by reading files.
+- **A green run after a migration.** In `open-accreditation` nothing was
+  executed, nothing changed, no `git` command issued — that case was built by
+  reading files. In `portal.reisinger.pictures` the accumulation evidence *was*
+  measured on a live local stack (Case 2); the lock/reset migration itself has
+  no green run yet.
 - **Whether `open-accreditation` raises workers in the nightly profile.** The
   repo forbids it in the docblock (`playwright.regression.config.ts:49-55`) —
   whether other means can overcome that decision is open and belongs in that
