@@ -17,7 +17,8 @@ agents-skills/
 ├── .github/PULL_REQUEST_TEMPLATE.md  ← PR body: issue, verification, check
 ├── .agents/rules/            ← rule files; always-on only where inlined into an `AGENTS.md`
 │   ├── ask.md                ← questions: always via the question tool, answers suggested
-│   └── build-verify.md       ← push flow: pull, implement, commit, review the range, push
+│   ├── build-verify.md       ← push flow: pull, implement, commit, review the range, push
+│   └── working-rules.md      ← standing rules: no own slash commands; GitHub Issues are the tracker
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
 ├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
 │   └── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and time-aware worker aliases; README
