@@ -27,6 +27,7 @@ This file is the procedure. Justifications and repository evidence: [`references
 | Suite runs `--workers=1` because two specs collide | shared state (mutex) | lock, or per-worker isolation — **not** less parallelism |
 | Same failure N times, CI only, `429`/`403` in the log | quota per unit of time (rate) | dedicated throttle key, headroom in the test profile, fewer workers — **no** lock |
 | Sharded matrix, some entries serial, same specs run twice | locks did not exist yet | one run, `--workers`, lock on the colliding specs |
+| Green on a fresh DB, red on a reused one; state from an earlier run is still there | **accumulation** — persistent server state, not concurrency | reset fixture/endpoint (see below); a lock cannot clean |
 | First attempt fails, retry goes green | flake, cause unknown | run `retries: 0`, measure the failure rate, **then** name the cause |
 
 **Measure the failure rate before naming the cause.** At `retries: 2` you search a dataset in which failures show up as green.
@@ -66,6 +67,38 @@ is a quota per unit of time, a lock does not fix it — the sequential lane reac
 
 For **rate**: a counter keyed per IP or per global key must be split **per actor** in tests — otherwise
 all workers share one bucket. Hosted-runner jobs share the provider's address space; no worker count changes that.
+
+## Lock vs. reset: concurrency vs. accumulation
+
+**A lock is a mutex, not a cleanup.** Two tests colliding is concurrency: the lock keeps them apart.
+One test observing state that a *previous run or an earlier test* left behind is **accumulation**:
+the lock is irrelevant, because there was never a simultaneous second writer — the state simply
+persists.
+
+| | Concurrency — "never at the same time" | Accumulation — "this run starts clean" |
+|---|---|---|
+| Symptom | order-dependent red, foreign rows from a neighbour test | green on a fresh DB, red on a reused one; an invariant like `signed === false` arrives `true` |
+| What the lock does | prevents the simultaneous write | **nothing** — the state is already there |
+| The right fix | `lock: '<resource>'` on the writers/asserters | a reset fixture or an E2E-only reset endpoint per resource |
+| Both needed when | writers collide **and** the resource cannot be un-written (closed month, consumed number, signed document) | a lock still serialises the writers; the reset makes the run repeatable |
+
+Do the split by **name of the shared resource**, not by spec: `lock: 'settings:brand-42'`,
+`lock: 'month-2026-09'`, `lock: 'number-series-2026'`. Two tests on the same resource never run
+concurrently; tests on different resources keep their parallelism. A test can hold several
+(`lock: ['month-2026-09', 'number-series-2026']`).
+
+**Reject the reflex "give it `--workers=1`".** A serial lane proves neither isolation nor
+repeatability: the state is still shared, only the collision is hidden. If a resource is
+*irreversible* (a closed accounting month, a signed PDF, a consumed invoice number), the lock only
+orders the writers — the reset is what makes the second run possible. And if the resource cannot be
+reset at all, the honest fix is a dedicated month/tenant **per spec**, not a slower job.
+
+## Finding hidden order dependence: `--shuffle`
+
+`npx playwright test --shuffle` schedules tests in a random order and prints a seed; pass the seed
+back to reproduce the order (`--shuffle 271828182`). That is the measurement for the accumulation
+row above: a suite that is green in declaration order and red shuffled has an undeclared shared
+resource. Run it **at `retries: 0`** — with retries, the first failure disappears into the retry.
 
 ## Worker budget
 
@@ -134,6 +167,9 @@ durations are known only after the run. Merged reports: `reporter: 'blob'` per s
 - `retryStrategy: 'isolated'` — retries run at the end, sequentially, in one worker; they stop disturbing the suite.
 - `testProject.workers` — per-project limit; global `testConfig.workers` stays the ceiling.
 - `failOnFlakyTests` — CI gate red on **every** flake. `webServer.wait` with a named capture group — regex on stdout/stderr, group becomes an env var for `baseURL`.
+- `test.describe.configure({ lock: '…' })` — one lock for a whole file/group without repeating it on every test.
+- `lock: '-exclusive-'` — the test runs only when **no** other test runs; for a global one-off (restart the server), not for a resource.
+- `--shuffle [seed]` — random order to expose undeclared shared state; the seed reproduces it.
 - Trace-timeline reporter (one lane per worker) — make parallelism overhead visible **before** turning `workers` up.
 
 ## Traps
@@ -142,6 +178,7 @@ durations are known only after the run. Merged reports: `reporter: 'blob'` per s
 |---|---|---|
 | Lock without `fullyParallel` | the lock is held **for the whole file** (doc note above) | `fullyParallel: true`, globally, per project, or per describe |
 | Mutex symptom that was really rate | the lane runs serially, the rate stays, the suite only gets slower | classify first, then fix |
+| Accumulation symptom "solved" with `--workers=1` | the state persists, the collision is only hidden; the second run still starts dirty | reset fixture/endpoint, or a resource per spec |
 | IP-based throttle via worker count | hosted runners share IPs → every IP counter is global in CI | throttle key **per worker/test actor**, or fewer workers |
 | Shards as load balancing | without `fullyParallel`, **files** are distributed, not runtime | small even files, or `fullyParallel` for test granularity |
 | `retries: 2` in a flake-finding gate | the first failure vanishes into the retry; the gate **sees** nothing | strict profile `retries: 0` permanently, forgiving profile beside it |
