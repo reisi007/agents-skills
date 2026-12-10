@@ -22,8 +22,10 @@ a stale catalog.
   blacklist; `disabled` always wins in both modes. `limits` are downward-only
   ceilings on `context` and `input`.
 - Shipped: only `openai`, with the two stable aliases at `272000` / `272000`.
-  Providers without a policy — including `opencode-go` — are untouched; its
-  uncapped originals and 300k aliases stay as configured.
+  Providers without a policy — including `opencode-go` — are untouched by a
+  policy: its catalog originals stay uncapped, while the plugin-owned
+  `familyAliases` rules cap `deepseek-flash-latest` / `hy-flash-latest` at
+  `limit.context` `300000` (`input` inherited from the target).
 - The plugin-owned family aliases are in `familyAliases` (see below), not in
   global config; keep them in the OpenAI policy's `enabled` list so they stay
   selectable.
@@ -65,8 +67,8 @@ The top-level `familyAliases` block has `quotaUrl` (same tracker document as
                       "limit": { "context": 272000, "input": 272000 },
                       "settings": { "reasoningEffort": "xhigh" } }
 // openai/gpt-terra -> terra-latest-272, same 272000/272000 caps
-// opencode-go/deepseek-flash -> deepseek-flash-latest, no cap
-// opencode-go/hy-flash -> hy-flash-latest, no cap
+// opencode-go/deepseek-flash -> deepseek-flash-latest, context capped 300000
+// opencode-go/hy-flash -> hy-flash-latest, context capped 300000 (input inherited)
 ```
 
 `versionPattern`'s anchored named `version` group is parsed into numeric
@@ -163,7 +165,8 @@ opencode api get /api/model | jq -r '
 `opencode plugin list` shows `model-allowlist / local`. The first `jq` filter
 shows under `openai` exactly the two stable aliases at `272000`/`272000`, plus
 under `opencode-go` the `deepseek-flash-latest` / `hy-flash-latest` aliases
-pointing at the top stable family version. The second shows both worker rows under
+pointing at the top stable family version, capped at `300000` context
+(`input` inherited). The second shows both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule and
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With

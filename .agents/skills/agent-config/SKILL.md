@@ -170,13 +170,15 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   arrive with `git pull`, applies one policy per provider from `config.json`
   (only `openai` configured: other/future OpenAI models disabled, aliases
   capped at 272k; providers without a policy — e.g. `opencode-go`, whose
-  uncapped originals and 300k aliases stay as configured — are untouched; not
-  a denylist: V2 has no native allowlist); the rule is in
+  catalog originals stay uncapped while its plugin-owned `*-latest` aliases
+  carry the 300k context cap from `familyAliases` — are untouched by a
+  policy; not a denylist: V2 has no native allowlist); the rule is in
   `model-preferences.md` (`openaiProvider`), with snippet, verification and a
   paste-ready prompt in `update-models/references/provider-allowlist.md` (load
   `update-models` by exact ID). The same plugin also owns four stable family
    aliases: `luna-latest-272` / `terra-latest-272` (OpenAI, 272000 context and
-   input) and `deepseek-flash-latest` / `hy-flash-latest` (OpenCode Go); they
+   input) and `deepseek-flash-latest` / `hy-flash-latest` (OpenCode Go, 300000
+   context only, `input` inherited); they
    follow the top stable version of their family in the same provider's
    catalog. All four must be plugin-owned — no fixed `providers.*.models`
    entries in global config, or its late overlay pins their `modelID`. Root
