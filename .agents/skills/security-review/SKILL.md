@@ -1,6 +1,6 @@
 ---
 name: Security Review
-description: 'Commissioned security review of a reachable surface: enumerate every route/endpoint programmatically, prove each finding with a reproducing command, then close ALL findings in waves and pin each one with a test. TRIGGER only on explicit request — "security review", "security audit", "Sicherheitsüberprüfung", "check every endpoint for public access". NOT for normal feature work, a single bug fix, dependency CVEs (that is `node-deps`), or visual QA (that is `ui-review`).'
+description: 'Commissioned security review of a reachable surface: enumerate every route/endpoint programmatically, prove each finding with a reproducing command, then close ALL findings in waves and pin each one with a test. TRIGGER on explicit request ("security review", "security audit", "Sicherheitsüberprüfung", "check every endpoint for public access") or automatically from build-verify Step 4 when the diff touches a security surface or is a large/architectural change crossing a trust boundary. NOT for a single bug fix with no surface change, dependency CVEs (that is `node-deps`), or visual QA (that is `ui-review`).'
 metadata:
   opencode/autoinvoke: false
 ---
@@ -21,6 +21,21 @@ independently verified wave; a public catalog endpoint was carried as an explici
 report-only decision.
 Those numbers describe that run, not a rule: the population is always this
 project's own.
+
+## Invocation — two modes
+
+- **Commissioned (full):** the stages below over the whole population.
+- **From `build-verify` Step 4 (diff-scoped):** a fresh verifier subagent
+  loads this skill by exact ID when the diff triggers it (trigger table:
+  `build-verify`, `references/specialist-reviews.md`). Enumeration is scoped
+  to the surfaces the range creates, modifies or exposes — name that
+  population; a full-repo enumeration runs only when the range adds or
+  exposes a new surface class or is a large architectural change. Findings
+  return in `build-verify`'s merged report (`critical`/`high` block) and are
+  fixed in its one shared redo round — the waves of Stage 5 belong to the
+  commissioned mode. The evidence and false-positive rules apply in both;
+  Stage 4 access-model decisions in diff mode go to the owner through the
+  orchestrator, and Stage 6 pinning applies to the fixes as they land.
 
 ## Stage 0 — Ground rules
 

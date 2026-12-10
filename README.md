@@ -25,7 +25,7 @@ agents-skills/
 ├── .agents/gates/           ← canonical agent-rule gates: `count.sh` + `ratchet.fragment.jsonc` for every project
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration
-│   ├── build-verify/        ← push flow in detail: range review, amend, commit schema
+│   ├── build-verify/        ← push flow in detail: range review, amend, commit schema, triggered specialist reviews (security/architecture/performance/a11y/UI)
 │   ├── codegraph-project-setup/  ← bootstrap: codegraph init + pre-commit hook + AGENTS.md
 │   ├── docker-test-image/  ← E2E/CI test image: environment-only, browser version from the lockfile
 │   ├── generated-docs/      ← documentation generated from a source of truth, checked for drift
@@ -42,7 +42,7 @@ agents-skills/
 │   ├── react-i18n/          ← German React+Vite UI with Lingui; extract/compile gate
 │   ├── ratchet-gates/       ← quality gates as ratchets: baselines that only move one way, fast/slow tiers, docs generated from data
 │   ├── repo-plugins/        ← hidden: repo-loaded plugin installation/config/verification incl. the time-aware worker aliases
-│   ├── security-review/     ← commissioned security review: enumerate surfaces, prove findings, close all in waves
+│   ├── security-review/     ← commissioned security review: enumerate surfaces, prove findings, close all in waves; also auto-triggered diff-scoped from build-verify Step 4
 │   ├── skills-marker/  ← skills state per project (AGENTS.skills.md): which commit checked, which skills applied
 │   ├── tailscale-serve/     ← expose local dev server to the tailnet via `tailscale serve`
 │   ├── ui-review/           ← Playwright screenshot loop + vision analysis
@@ -59,7 +59,7 @@ system prompt — load them by exact ID.
 ## CI — the skill budget (ratchet)
 
 Ratchet enforces three ceilings on advertised skills: count (2), total delivered
-description characters (689), and longest description (484). The same binary
+description characters (688), and longest description (403). The same binary
 runs the canonical agent rules in every project (`project-gates`). Hidden skills
 (`opencode/autoinvoke: false`) are excluded. Install the binary from the
 ratchet-cli releases, run `ratchet check` locally and `ratchet report

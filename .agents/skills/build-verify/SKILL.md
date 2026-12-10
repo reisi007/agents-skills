@@ -24,7 +24,8 @@ green in a given repo lives in that repo's `AGENTS.md`.**
    (trivia: all four criteria hold → no review, footer `none`)
 3  commit once — Conventional, explicit paths, `Verify:` footer written after the review
 4  review by a DIFFERENT subagent over the whole unpushed range
-   → APPROVED | CHANGES REQUIRED
+   (+ triggered specialists in parallel — security / architecture /
+   performance / accessibility / UI, Step 4) → APPROVED | CHANGES REQUIRED
 5  on CHANGES REQUIRED: fix → `git commit --amend` → re-review the range
 6  push + watch CI until green — unless the user requested manual verification
 +  optional, releases / every N features: milestone reviewer (cross-feature
@@ -51,7 +52,7 @@ The `+` lines are optional and sit outside that order.
 
 ## References — open each when the flow reaches it
 
-- Briefing the reviewer (Step 4) → [`references/verifier-prompt.md`](references/verifier-prompt.md): contract (incl. the gates rule), plus first-run and redo templates.
+- Briefing the reviewer (Step 4) → [`references/verifier-prompt.md`](references/verifier-prompt.md): contract (incl. the gates rule), plus first-run and redo templates. Triggered specialists (Step 4) → [`references/specialist-reviews.md`](references/specialist-reviews.md): trigger table, per-area checklists and briefing templates.
 - Redo commit after `CHANGES REQUIRED` (Step 5) → [`references/amend.md`](references/amend.md): amend-vs-new-commit table, the one exception (replace your own fresh pushed commit), plus reflog recovery.
 - Why-questions, traps, measured evidence → [`references/notes.md`](references/notes.md).
 
@@ -130,6 +131,19 @@ Briefing, contract and the redo template:
 [`references/verifier-prompt.md`](references/verifier-prompt.md). It checks the
 substance, not the mechanical gates — those are `ratchet check` and the CI, and
 they are **not re-run** on the reviewer's word.
+
+**Specialists run in parallel when the diff triggers them.** Whenever a diff
+signal triggers an area, the general verifier is not the only voice: dispatch
+one fresh-session specialist per triggered area — security, architecture,
+performance, accessibility — in the same round, over the same range, under the
+same contract; UI changes go to the `ui-review` skill instead (capture +
+vision by the main agent, no vision subagent). All findings merge into **one**
+report: `critical`/`high` from any reviewer blocks `APPROVED`, every fix lands
+in the one shared redo round (Step 5), and only the specialists that flagged
+blocking findings re-review. The reviews are read/check sessions dispatched
+together; the mechanical gates stay sequential (Rule 8) and are not re-run.
+Triggers, checklists and briefing templates:
+[`references/specialist-reviews.md`](references/specialist-reviews.md).
 
 **The reviewer is never the author of the same change** — a fresh context is the
 whole point. A continued context carries the round's own assumptions into the
