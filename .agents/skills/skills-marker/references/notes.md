@@ -81,11 +81,10 @@ bekommt sie eine Tabellenzeile wie jeder Skill:
 
 | Konvention | angewendet? | wo im Projekt | offene Position |
 |---|---|---|---|
-| `ask` (eingebettete Frage-Regel) | ja | `~/.config/opencode/AGENTS.md` = Kurzform der Pflicht (Quelle `ask.md`) | |
 | Sprache / Größen-Disziplin | nein | | Projekt hat eigene Doku-Konvention |
 
 Regel-Drift diagnostizieren: die eingebettete Regel mit ihrer Quelle in
-`.agents/rules/` vergleichen (aktuell die Frage-Regel aus `ask.md`) — Drift ist eine
+`.agents/rules/` vergleichen, falls es eine eingebettete Regel gibt — Drift ist eine
 geänderte **Pflicht**, kein abweichender Wortlaut: die Einbettung ist bewusst
 Kurzform, ein Text-Diff gegen die Quelle ist **kein** Drift. Nachziehen heißt
 sinngemäß einbetten, nicht die Kurzform wörtlich aufblasen; der Marker hält das erst
