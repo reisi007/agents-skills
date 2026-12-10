@@ -29,11 +29,12 @@ green in a given repo lives in that repo's `AGENTS.md`.**
 6  push + watch CI until green — unless the user requested manual verification
 +  optional, releases / every N features: milestone reviewer (cross-feature
    coherence, E2E, regression scan) — never replaces the per-change review
++  parallel waves (long CI): worktree per wave → orchestrator commits → cherry-pick integration → one push (references/parallel-waves.md)
 ```
 
 Diagram numbers are steps, `Step` headings are chapters. **The order is not
 negotiable** — and every subagent dispatch in it is a fresh session (Step 2).
-The `+` line is optional and sits outside that order.
+The `+` lines are optional and sit outside that order.
 
 ## Why the review sits before the push
 
@@ -191,3 +192,16 @@ this never replaces a per-change review run.**
 - **Trigger:** a release, or every N features (N set per project, e.g. in `AGENTS.md`).
 - **Scope:** coherence across the accumulated features — does the set hang together, do cross-feature paths work end-to-end (E2E), did anything regress (regression scan).
 - **Dispatch:** a fresh session with a separate subagent and the full brief in the prompt — same pattern as Step 2. Findings come back as their own fix tasks, each through the full loop.
+
+## Parallel waves — long CI, several independent waves at once
+
+Not a Step: an execution shape across Steps 2–6 for large commissioned work.
+Use it when the CI cycle is long (on the order of tens of minutes) and several
+independent waves can proceed in parallel despite minor overlap; small work
+keeps the single-wave flow above unchanged. One worktree per wave off a
+known-good base SHA; builders stay uncommitted in their own tree; the
+orchestrator commits each wave, cherry-picks onto an integration tree in
+dependency order, runs the combined local gate once, then one fresh verifier
+over the combined range, one push, and mandatory worktree cleanup. Details —
+conflict rules by file class, gate economics, CI-red and fallback handling,
+brief hygiene: [`references/parallel-waves.md`](references/parallel-waves.md).
