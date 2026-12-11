@@ -1,25 +1,44 @@
 # Parallel waves — several builders, one integration, one push
 
-Open at commission/planning time, **before the first builder is dispatched**, when
-the work is large enough that waves make sense. This is an execution shape
-**across** Steps 2–6, not a replacement for them: per-worktree implementation is
-Step 2 multiplied, wave commits are Step 3 multiplied, and the single combined
-review and push are Steps 4–6 run once over the integrated range. **The
-single-wave flow (Steps 0–6) remains the default for small work.**
+Open at commission/planning time, **before the first builder is dispatched** —
+and only through the exceptional gate below. This is an execution shape **across**
+Steps 2–6, not a replacement for them: per-worktree implementation is Step 2
+multiplied, wave commits are Step 3 multiplied, and the single combined review
+and push are Steps 4–6 run once over the integrated range. **The single-wave
+flow (Steps 0–6, one checkout) is the default for everything, large work
+included** — large means a builder subagent (Step 2), not waves.
 
 ## When to run waves, when not
 
-Run parallel waves when **either** condition holds:
+**Multiple worktrees are the exception, never an optimisation the orchestrator
+reaches for on its own.** Several independent waves merely *being possible*,
+the size of the task, available subagents, or "this would be faster" never
+justify them — independence is a precondition below, not a trigger. Run waves
+only when **one exceptional trigger is named in writing before the first
+worktree is created** (ledger, first line) **and** every precondition holds:
 
-- **The CI cycle is long** — on the order of tens of minutes (an observed
-  ~40-minute cycle makes one push, and one CI run, per wave unaffordable), or
-- **Several independent waves can proceed in parallel** despite minor overlap —
-  the overlap is absorbed at integration, not by serialising the builders.
+- **Unavoidable long CI** — a *measured* cycle on the order of tens of minutes
+  (an observed ~40-minute cycle makes one push, and one CI run, per wave
+  unaffordable) **and** no cheaper serial shape avoids the repetitions
+  (separate pushes, path filters/sharding, or serial waves combined into one
+  push). A long cycle on a single wave buys nothing.
+- **Explicitly demanded very high parallelism** — the user's explicit demand
+  for very high parallelism in this commission. Quote it in the ledger. Never
+  infer it from task size, independence, capacity, or urgency.
+
+Preconditions (both triggers): the waves are truly independent with known
+seams or stubs between them, the base SHA is known-good, and the expected
+saving clearly exceeds the integration and cleanup cost — if the saving cannot
+be stated, it does not exist yet.
 
 Do not run waves when the task is small (trivia or a single builder,
 Step 2), when all waves edit one tightly coupled surface with no stub boundary
 between them, or when the seams are unknown until implementation starts —
-discover the seam in one wave first, then parallelise what remains.
+discover the seam in one serial wave first, then re-evaluate this gate.
+Read-only parallelism (reviewers, specialists, builders reporting into one
+checkout in sequence) needs no worktree and never triggers one. **When in
+doubt, stay single-wave or ask the user** — asking is cheaper than unpicking
+worktrees nobody justified.
 
 ```
 known-good base SHA ─┬─ wave A worktree  (builder, uncommitted)
@@ -32,8 +51,11 @@ watch CI → remove worktrees
 ```
 
 Keep a one-line-per-wave ledger from the first dispatch — wave, worktree path,
-base SHA, wave commit SHA, cherry-pick position, status. It is the only thing
-that makes revert, bisection, and cleanup mechanical later.
+base SHA, wave commit SHA, cherry-pick position, status — preceded by its first
+line: the exceptional trigger (measured CI time, or the quoted explicit demand
+for very high parallelism) and why serial execution is unaffordable. No first
+line, no worktree: the ledger is the only thing that makes revert, bisection,
+and cleanup mechanical later.
 
 ## Worktree per wave
 

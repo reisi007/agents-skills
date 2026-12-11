@@ -30,7 +30,7 @@ green in a given repo lives in that repo's `AGENTS.md`.**
 6  push + watch CI until green — unless the user requested manual verification
 +  optional, releases / every N features: milestone reviewer (cross-feature
    coherence, E2E, regression scan) — never replaces the per-change review
-+  parallel waves (long CI): worktree per wave → orchestrator commits → cherry-pick integration → one push (references/parallel-waves.md)
++  parallel waves (exceptional only — unavoidable long CI, or the user explicitly demands very high parallelism): worktree per wave → orchestrator commits → cherry-pick integration → one push (references/parallel-waves.md)
 ```
 
 Diagram numbers are steps, `Step` headings are chapters. **The order is not
@@ -207,14 +207,19 @@ this never replaces a per-change review run.**
 - **Scope:** coherence across the accumulated features — does the set hang together, do cross-feature paths work end-to-end (E2E), did anything regress (regression scan).
 - **Dispatch:** a fresh session with a separate subagent and the full brief in the prompt — same pattern as Step 2. Findings come back as their own fix tasks, each through the full loop.
 
-## Parallel waves — long CI, several independent waves at once
+## Parallel waves — exceptional only, never the default
 
-Not a Step: an execution shape across Steps 2–6 for large commissioned work.
-Use it when the CI cycle is long (on the order of tens of minutes) and several
-independent waves can proceed in parallel despite minor overlap; small work
-keeps the single-wave flow above unchanged. One worktree per wave off a
-known-good base SHA; builders stay uncommitted in their own tree; the
-orchestrator commits each wave, cherry-picks onto an integration tree in
+Not a Step: an exceptional execution shape across Steps 2–6. **The default is
+always the single-wave flow above in one checkout** — for large work too
+(Step 2 delegates to a builder; that needs no worktree). Multiple worktrees
+require one exceptional trigger named in writing before the first worktree is
+created: a measured, unavoidable long CI cycle (tens of minutes) that no
+cheaper serial shape avoids, **or** the user explicitly demanding very high
+parallelism in this commission. Size, waves merely being independent, or
+"faster this way" never suffice — when in doubt, stay single-wave or ask.
+One worktree per wave off a known-good base SHA; builders stay uncommitted
+in their own tree; the orchestrator commits each wave, cherry-picks onto an
+integration tree in
 dependency order, runs the combined local gate once, then one fresh verifier
 over the combined range, one push, and mandatory worktree cleanup. Details —
 conflict rules by file class, gate economics, CI-red and fallback handling,
