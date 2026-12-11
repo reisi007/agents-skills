@@ -63,7 +63,7 @@ with spaces consistently. Do not accept a caller-supplied remote path.
 
 ### Semantic AX validation
 
-Save `ax-helper tree --bundle-id "$BUNDLE_ID"` output from the guest as
+Save `"$HOME/bin/ax-helper" tree --bundle-id "$BUNDLE_ID"` output from the guest as
 `$AX_JSON`, then validate JSON structure rather than grepping serialized text:
 
 ```sh
@@ -88,5 +88,5 @@ PY
 
 Also check helper action JSON (`success`), screenshot size on the host, and
 inspect the copied screenshot. Capture in the guest with
-`ax-helper screenshot --out /tmp/ui.png`, then copy with `scp`; do not use host
+`"$HOME/bin/ax-helper" screenshot --out /tmp/ui.png`, then copy with `scp`; do not use host
 `screencapture` or open the app on the host.

@@ -115,7 +115,7 @@ If `xcode-select -p` fails, install guest Command Line Tools. Helper commands:
 
 ## 6. Check TCC (Accessibility and Screen Recording)
 
-Run `ax-helper check-permissions` in the guest first. Accessibility uses `AXIsProcessTrusted()`; Screen Recording is a heuristic (`screencapture -x`
+Run `"$HOME/bin/ax-helper" check-permissions` in the guest first. Accessibility uses `AXIsProcessTrusted()`; Screen Recording is a heuristic (`screencapture -x`
 creates a readable, nonempty PNG with a valid signature), not a guarantee of
 target-app capture.
 
@@ -135,9 +135,9 @@ an exact app-name allow-list—never accept an arbitrary destination. See
 snippets.
 
 Launch only in the guest (`open -n -b "$BUNDLE_ID"` over SSH) and empirically
-verify that the app appears in AX. `ui-tree`: `ax-helper tree`; `click`:
-`ax-helper action ... --action AXPress`; `type`: `--action setValue` (AX value,
-not keystrokes); `screenshot`: capture in guest, `scp` to host. Check action
+verify that the app appears in AX. `ui-tree`: `"$HOME/bin/ax-helper" tree --bundle-id "$BUNDLE_ID"`; `click`:
+`"$HOME/bin/ax-helper" action --bundle-id "$BUNDLE_ID" --query "$QUERY" --role AXButton --action AXPress`; `type`:
+`"$HOME/bin/ax-helper" action --bundle-id "$BUNDLE_ID" --query "$QUERY" --role AXTextField --action setValue --value "$TEXT"` (AX value, not keystrokes); `screenshot`: capture in guest, `scp` to host. Check action
 results and inspect the copied image; never use host `open`, UI automation, or
 `screencapture`. `check`: validate AX JSON semantically with `python3` (mandatory, no
 grep fallback): assert bundle ID, nonempty tree, and an `AXWindow`.
