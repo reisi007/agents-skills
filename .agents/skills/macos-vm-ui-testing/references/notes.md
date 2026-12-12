@@ -6,7 +6,7 @@ on them.
 
 ## Observed environment
 
-- A prime-photos end-to-end run used the Cirrus Labs Tahoe base image, with guest
+- A proven end-to-end run on this host used the Cirrus Labs Tahoe base image, with guest
   macOS 26.6.2.
 - The headless guest exposed a virtual 1024×768 display; the Dock still ran.
 - The Cirrus image had Accessibility and Screen Recording already authorized
@@ -15,6 +15,14 @@ on them.
 - `tart 2.43.0 run` accepted `--no-graphics`; it had no `--cpu`, `--memory`, or
   `--display` options.
 - An app registered as `LSUIElement` still exposed an `AXWindow` in the AX tree.
+- Resource cost (measured 2026-12-12): a Tart VM found orphaned to PID 1 after
+  23.7 h (4 CPU / 8192 MB configured) held a `top` footprint
+  of 8165M for `com.apple.Virtualization.VirtualMachine` (~1.5 GB RSS in `ps`,
+  ~10 GB compressed in `top`); stopping it dropped compressor pages
+  771768 → 516534 (~4 GB) within seconds. Rancher Desktop's Lima VM for
+  comparison (configured 6 GB, `autoStart: false`, manually started) measured
+  a 3375M footprint. Rule of thumb: a running VM costs roughly its configured
+  RAM; check `tart list` and `top -o mem` before starting another.
 
 ## Failure modes and cautions
 
