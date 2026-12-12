@@ -21,7 +21,7 @@ a stale catalog.
   listed IDs active, including future models disabled); `enabled: []` =
   blacklist; `disabled` always wins in both modes. `limits` are downward-only
   ceilings on `context` and `input`.
-- Shipped: only `openai`, with the two stable aliases at `272000` / `272000`.
+- Shipped: only `openai`, with the four stable aliases at `272000` / `272000`.
   Providers without a policy — including `opencode-go` — are untouched by a
   policy: its catalog originals stay uncapped, while the plugin-owned
   `familyAliases` rules cap `deepseek-flash-latest` / `hy-flash-latest` at
@@ -63,10 +63,12 @@ The top-level `familyAliases` block has `quotaUrl` (same tracker document as
 
 ```jsonc
 "openai/gpt-luna":  { "alias": "luna-latest-272", "name": "Luna latest (272k)",
-                      "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-.*)?$",
+                      "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
                       "limit": { "context": 272000, "input": 272000 },
                       "settings": { "reasoningEffort": "xhigh" } }
 // openai/gpt-terra -> terra-latest-272, same 272000/272000 caps
+// openai/gpt-sol -> sol-latest-272, same 272000/272000 caps (no settings override)
+// openai/gpt-astra -> astra-latest-272, same 272000/272000 caps (no settings override)
 // opencode-go/deepseek-flash -> deepseek-flash-latest, context capped 300000
 // opencode-go/hy-flash -> hy-flash-latest, context capped 300000 (input inherited)
 ```
@@ -79,8 +81,9 @@ catalog models of that provider with matching `family`, `id === modelID` and
 experimental IDs or statuses. Config/worker aliases and `deprecated` models
 are excluded; unknown statuses are skipped. With no stable candidate the
 previous target is kept and a diagnostic logged. A tie at the top version is
-ambiguous and also keeps the last target. One eligible candidate still yields
-its stable alias.
+ambiguous and also keeps the last target. The OpenAI patterns also exclude
+`-healthcare` harness variants, so they never tie with the bare model at the
+same version. One eligible candidate still yields its stable alias.
 
 Free routes require *positive* `unlimited: true` or `quota: "unlimited"` in
 the tracker's `freeModels`, with `fullId` under the same provider, plus family
@@ -91,13 +94,14 @@ IDs are under provider `opencode` (e.g. `opencode/hy4-flash-free`), not
 `opencode-go`, so none is currently eligible. On a same-version paid/unlimited
 tie the unlimited route wins. The worker free-target guard is unchanged.
 
-All four aliases are created in `ctx.provider.transform` by copying the
+All six aliases are created in `ctx.provider.transform` by copying the
 chosen catalog definition and overlaying name/modelID, downward-only limit
 ceilings and settings. OpenCode
 re-applies config-declared aliases in a **late** model transform, so an alias
 still present in `opencode.jsonc` would be pinned to its fixed `modelID`. The
-two OpenAI aliases were therefore migrated out of global config (backup first,
-preserve unrelated JSONC); root `model` and all `agents.<role>.model` entries
+Luna/Terra aliases were therefore migrated out of global config (backup first,
+preserve unrelated JSONC); Sol/Astra exist only as plugin-owned aliases.
+Root `model` and all `agents.<role>.model` entries
 stay unchanged. Do not re-add any family alias to global config.
 
 Refresh reuses the single bounded tracker fetch: at setup, then at each
@@ -163,7 +167,7 @@ opencode api get /api/model | jq -r '
 ```
 
 `opencode plugin list` shows `model-allowlist / local`. The first `jq` filter
-shows under `openai` exactly the two stable aliases at `272000`/`272000`, plus
+shows under `openai` exactly the four stable aliases at `272000`/`272000`, plus
 under `opencode-go` the `deepseek-flash-latest` / `hy-flash-latest` aliases
 pointing at the top stable family version, capped at `300000` context
 (`input` inherited). The second shows both worker rows under

@@ -33,7 +33,7 @@ opencode plugin list          # model-allowlist / local must appear
 ## What `model-allowlist` does
 
 `.agents/plugins/model-allowlist/config.json` is the versioned source of truth.
-Only `openai` has a policy: a whitelist of the two stable OpenAI aliases, each
+Only `openai` has a policy: a whitelist of the four stable OpenAI aliases, each
 capped at `limit.context` / `limit.input` = `272000`; every other — including
 future — OpenAI model is disabled. Providers with no policy (including
 `opencode-go`) are untouched by a policy. No `*-free` target; root and every
@@ -41,10 +41,11 @@ future — OpenAI model is disabled. Providers with no policy (including
 
 ## Family latest aliases
 
-The plugin also owns four stable picker aliases, keyed
+The plugin also owns six stable picker aliases, keyed
 `provider/family` in `config.json` under `familyAliases`: OpenAI
-`luna-latest-272` / `terra-latest-272` (both capped 272000/272000, the Luna one
-keeping `reasoningEffort: xhigh`) and OpenCode Go `deepseek-flash-latest` /
+`luna-latest-272` / `terra-latest-272` / `sol-latest-272` / `astra-latest-272`
+(all capped 272000/272000, the Luna one keeping `reasoningEffort: xhigh`) and
+OpenCode Go `deepseek-flash-latest` /
 `hy-flash-latest` (both capped at `300000` context, `input` inherited). They forward to the highest **stable
 numeric version** of their family in the **same provider's registered catalog**
 (`gpt-6` < `gpt-6.1`, DeepSeek v4.1 < v5, Hy4 < Hy5). A version comes from the
@@ -55,10 +56,10 @@ diagnostic. A single eligible candidate still gets its alias. Free is eligible
 only with positively verified unlimited quota in the same provider/family; the
 current tracker has none, so Free is excluded.
 
-All four aliases are **plugin-owned**: never declare them in global
-`opencode.jsonc` (its late overlay would pin their `modelID`). The two OpenAI
-entries were migrated out of global config; root and all agent model
-assignments were not changed. Refresh reuses the bounded tracker fetch at
+All six aliases are **plugin-owned**: never declare them in global
+`opencode.jsonc` (its late overlay would pin their `modelID`). The Luna/Terra
+entries were migrated out of global config; Sol/Astra exist only as
+plugin-owned aliases. Root and all agent model assignments were not changed. Refresh reuses the bounded tracker fetch at
 `quotaUrl` (same URL as `worker.rulesUrl`): setup plus daily/rule-boundary
 wakes, no per-minute polling. Each wake refreshes the registered provider
 catalog; the model listing reloads only on a real target change. Sources that
@@ -151,7 +152,7 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: the two OpenAI aliases at `272000/272000`, the two Go aliases
+Expected: the four OpenAI aliases at `272000/272000`, the two Go aliases
 forwarding to the top stable family version at `300000` context (`input`
 inherited), worker aliases on one target with `worker-300k` capped at
 `300000`.

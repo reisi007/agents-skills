@@ -89,22 +89,35 @@ function fakeProviderEditor(catalog) {
 
 const silent = () => {};
 
-test("config.json owns four provider/family rules; arrays are the shipped ones", () => {
+test("config.json owns six provider/family rules; arrays are the shipped ones", () => {
   assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
   assert.equal(CONFIG.familyAliases.quotaUrl, CONFIG.worker.rulesUrl);
   assert.deepEqual(Object.keys(FAMILIES), [
     "openai/gpt-luna",
     "openai/gpt-terra",
+    "openai/gpt-sol",
+    "openai/gpt-astra",
     "opencode-go/deepseek-flash",
     "opencode-go/hy-flash",
   ]);
   assert.deepEqual(
     Object.values(FAMILIES).map((r) => r.alias),
-    ["luna-latest-272", "terra-latest-272", "deepseek-flash-latest", "hy-flash-latest"],
+    [
+      "luna-latest-272",
+      "terra-latest-272",
+      "sol-latest-272",
+      "astra-latest-272",
+      "deepseek-flash-latest",
+      "hy-flash-latest",
+    ],
   );
   assert.deepEqual(FAMILIES["openai/gpt-luna"].limit, { context: 272000, input: 272000 });
   assert.deepEqual(FAMILIES["openai/gpt-terra"].limit, { context: 272000, input: 272000 });
+  assert.deepEqual(FAMILIES["openai/gpt-sol"].limit, { context: 272000, input: 272000 });
+  assert.deepEqual(FAMILIES["openai/gpt-astra"].limit, { context: 272000, input: 272000 });
   assert.equal(FAMILIES["openai/gpt-luna"].settings.reasoningEffort, "xhigh");
+  assert.equal(FAMILIES["openai/gpt-sol"].settings?.reasoningEffort, undefined);
+  assert.equal(FAMILIES["openai/gpt-astra"].settings?.reasoningEffort, undefined);
   assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 300000, "capped by the device config");
   assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit.context, 300000, "capped by the device config");
   // Same-family IDs are not hardcoded: each rule is a config pattern.
@@ -112,12 +125,22 @@ test("config.json owns four provider/family rules; arrays are the shipped ones",
     assert.match(rule.versionPattern, /\(\?<version>/);
 });
 
-test("versionTuple parses all four families; compareVersions orders numeric tuples", () => {
+test("versionTuple parses all six families; compareVersions orders numeric tuples", () => {
   const { "openai/gpt-luna": luna, "openai/gpt-terra": terra,
+    "openai/gpt-sol": sol, "openai/gpt-astra": astra,
     "opencode-go/deepseek-flash": deepseek, "opencode-go/hy-flash": hy } = FAMILIES;
   assert.deepEqual(versionTuple(luna.versionPattern, "gpt-6-luna"), [6]);
   assert.deepEqual(versionTuple(luna.versionPattern, "gpt-5.6-luna"), [5, 6]);
   assert.deepEqual(versionTuple(terra.versionPattern, "gpt-6.1-terra"), [6, 1]);
+  assert.deepEqual(versionTuple(sol.versionPattern, "gpt-6.2-sol"), [6, 2]);
+  assert.deepEqual(versionTuple(astra.versionPattern, "gpt-6.3-astra"), [6, 3]);
+  // Healthcare harness variants are pattern-excluded, never version candidates.
+  assert.equal(versionTuple(luna.versionPattern, "gpt-6-luna-healthcare"), undefined);
+  assert.equal(versionTuple(terra.versionPattern, "gpt-6.1-terra-healthcare"), undefined);
+  assert.equal(versionTuple(sol.versionPattern, "gpt-6.2-sol-healthcare"), undefined);
+  assert.equal(versionTuple(astra.versionPattern, "gpt-6.3-astra-healthcare"), undefined);
+  assert.equal(versionTuple(sol.versionPattern, "gpt-6.2-sol-healthcare-v2"), undefined);
+  assert.equal(versionTuple(astra.versionPattern, "gpt-6.3-astra-healthcare-free"), undefined);
   assert.deepEqual(versionTuple(deepseek.versionPattern, "deepseek-v4.1-flash"), [4, 1]);
   assert.deepEqual(versionTuple(deepseek.versionPattern, "deepseek-v5-flash"), [5]);
   assert.deepEqual(versionTuple(hy.versionPattern, "hy4-flash"), [4]);
@@ -179,10 +202,20 @@ test("selection: highest stable version wins per family; singleton gets an alias
   const editor = fakeProviderEditor([
     model("openai", "gpt-5.6-luna", "gpt-luna"),
     model("openai", "gpt-6-luna", "gpt-luna"),
+    model("openai", "gpt-6-luna-healthcare", "gpt-luna"),
     model("openai", "gpt-6-luna-preview", "gpt-luna", { status: "beta" }),
     model("openai", "gpt-6.1-luna-rc1", "gpt-luna"),
     model("openai", "gpt-5.6-terra", "gpt-terra"),
     model("openai", "gpt-6.1-terra", "gpt-terra"),
+    model("openai", "gpt-6.1-terra-healthcare", "gpt-terra"),
+    model("openai", "gpt-6.2-sol", "gpt-sol"),
+    model("openai", "gpt-6.2-sol-healthcare", "gpt-sol"),
+    model("openai", "gpt-6.3-sol-preview", "gpt-sol", { status: "beta" }),
+    model("openai", "gpt-6.2-sol-free", "gpt-sol"),
+    model("openai", "gpt-6.3-astra", "gpt-astra"),
+    model("openai", "gpt-6.3-astra-healthcare", "gpt-astra"),
+    model("openai", "gpt-6.4-astra-preview", "gpt-astra", { status: "beta" }),
+    model("openai", "gpt-6.3-astra-free", "gpt-astra"),
     model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
     model("opencode-go", "deepseek-v5-flash", "deepseek-flash"),
     model("opencode-go", "hy4-flash", "hy-flash"),
@@ -193,6 +226,8 @@ test("selection: highest stable version wins per family; singleton gets an alias
   assert.deepEqual(targets, {
     "luna-latest-272": "openai/gpt-6-luna",
     "terra-latest-272": "openai/gpt-6.1-terra",
+    "sol-latest-272": "openai/gpt-6.2-sol",
+    "astra-latest-272": "openai/gpt-6.3-astra",
     "deepseek-flash-latest": "opencode-go/deepseek-v5-flash",
     "hy-flash-latest": "opencode-go/hy5-flash",
   });
@@ -340,13 +375,15 @@ test("family runtime keeps last quota evidence on a failed refresh", async () =>
   assert.deepEqual([...runtime.freeIDs], [], "withdrawn evidence clears the route");
 });
 
-test("plugin setup owns four aliases, never switches sessions and reloads only on change", async () => {
+test("plugin setup owns six aliases, never switches sessions and reloads only on change", async () => {
   const { familyCandidates, selectFamilyTargets } = await pluginModule();
   const plugin = (await import(INDEX)).default;
   assert.equal(plugin.id, "model-allowlist");
   const catalog = [
     model("openai", "gpt-6-luna", "gpt-luna"),
     model("openai", "gpt-6.1-terra", "gpt-terra"),
+    model("openai", "gpt-6.2-sol", "gpt-sol"),
+    model("openai", "gpt-6.3-astra", "gpt-astra"),
     model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
     model("opencode-go", "hy4-flash", "hy-flash"),
   ];
@@ -387,6 +424,8 @@ test("plugin setup owns four aliases, never switches sessions and reloads only o
       "opencode-go/worker-300k",
       "openai/luna-latest-272",
       "openai/terra-latest-272",
+      "openai/sol-latest-272",
+      "openai/astra-latest-272",
       "opencode-go/deepseek-flash-latest",
       "opencode-go/hy-flash-latest",
     ]);
@@ -395,6 +434,10 @@ test("plugin setup owns four aliases, never switches sessions and reloads only o
       assert.equal(editor.getModel(providerID, alias).modelID, target.split("/")[1]);
     }
     assert.equal(editor.getModel("openai", "luna-latest-272").limit.input, 272000);
+    assert.equal(editor.getModel("openai", "sol-latest-272").limit.input, 272000);
+    assert.equal(editor.getModel("openai", "astra-latest-272").limit.context, 272000);
+    assert.equal(editor.getModel("openai", "sol-latest-272").name, "Sol latest (272k)");
+    assert.equal(editor.getModel("openai", "astra-latest-272").name, "Astra latest (272k)");
     assert.equal(timers.length, 1, "one daily wake, no per-minute polling");
     assert.ok(timers[0].ms >= 1000 && timers[0].ms <= 86400000);
     // A newer catalog version arriving after setup is discovered at the next
