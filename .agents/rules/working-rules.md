@@ -14,3 +14,12 @@ global file stays near-empty. These apply to work in every repository.
   list. Commits link their issue (`Closes #N` when finished, otherwise
   `Refs #N`); the completion history lives in git and the closed issues.
   Deliberately discarded work is closed in its issue with the rationale.
+- **Heavyweight local services run on demand only** (user rule 2026-12-12):
+  VMs and container runtimes (Tart, Lima/Rancher, Colima, Docker) are started
+  only for the task that needs them — never auto-started, never left running
+  in the background without an owner. Whoever starts one stops it when the
+  task ends and verifies it is gone (`tart list`, `ps`) before finishing; a
+  backgrounded start without a cleanup trap ends up orphaned under PID 1
+  (measured 2026-12-12: an 8 GB Tart VM ran 23.7 h ownerless). A running VM
+  costs roughly its configured RAM — check what is already running and its
+  footprint (`top -o mem`) before starting another one alongside it.

@@ -12,14 +12,14 @@ may build, transfer, issue SSH commands, and inspect copied evidence; never
 launch the target app, activate a host window, or use host mouse/keyboard
 automation. Headless UI isolation is not network isolation: NAT reaches the host.
 
-The workflow was proven end-to-end in prime-photos; that is evidence, not an
+The workflow was proven end-to-end on this host; that is evidence, not an
 app-specific setup requirement.
 
 ## Resolve these values first
 
 | Value | Resolve before running |
 |---|---|
-| `$VM` | Unique disposable Tart VM name. |
+| `$VM` | Unique disposable Tart VM name, purpose-based (e.g. `macos-ui-test`), not named after a project — this host's Tart VMs serve several apps. |
 | `$IMAGE` / `$DIGEST` | Trusted macOS VM OCI image and its immutable SHA-256 digest; use `…@sha256:$DIGEST`, never `:latest`. |
 | `$APP_PATH` | Absolute host path to the built `.app` bundle. |
 | `$BUNDLE_ID` | Exact bundle identifier from `defaults read "$APP_PATH/Contents/Info" CFBundleIdentifier`; verify it is the intended app. |
@@ -62,7 +62,13 @@ tart list
 tart ip "$VM"                    # wait until an address is available
 ```
 
-Keep the VM running during testing; stop with `tart stop "$VM"`.
+On-demand lifecycle, owned by this run: start only for the test, stop as the
+last step, and verify stopped (`tart list`; no `tart run` PID left). Put a
+`trap 'tart stop "$VM"' EXIT` in the driving script — a bare `&` boot is
+orphaned to PID 1 when the session ends and keeps its full configured RAM
+(measured 2026-12-12: ~8 GB footprint for an 8 GB VM, plus compression
+pressure; see `references/notes.md`). Reuse an already-running VM only if
+this task started it; check `tart list` before every start.
 
 ## 3. Bootstrap SSH
 
@@ -148,6 +154,7 @@ grep fallback): assert bundle ID, nonempty tree, and an `AXWindow`.
 - [ ] Guest screenshot was copied to the host, is larger than zero bytes, and was inspected.
 - [ ] Host `pgrep -fl "$APP_NAME"` output is unchanged from the pre-test baseline.
 - [ ] No host `open` of the target app, host UI automation, or host screenshot ran.
-- [ ] Stop the VM when finished; retain only the evidence needed by the test.
+- [ ] Stop the VM when finished and verify it is stopped (`tart list`, no
+  `tart run` PID left); retain only the evidence needed by the test.
 
 Measured observations and failure modes (not guarantees): see [`references/notes.md`](references/notes.md).

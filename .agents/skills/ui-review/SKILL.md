@@ -36,6 +36,10 @@ README, or an existing UI-stack setting) or by **auto-detection** from the proje
 layout: a Playwright config or `package.json` → `playwright`; a Rust `Cargo.toml`
 with a Rune harness script → `rune`. If both or neither applies, ask the user.
 
+For a macOS desktop app that must be tested without touching host windows or
+focus, use the hidden `macos-vm-ui-testing` skill (headless Tart VM,
+on-demand lifecycle) instead of host capture.
+
 There is **no new mandatory manifest parameter**: reuse whatever the project
 already declares. The adapter is a choice of which harness document to read, not
 a field to add to a config. Once selected, follow its `harness.md` for the capture

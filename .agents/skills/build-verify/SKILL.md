@@ -94,6 +94,11 @@ permissions, plugins, `instructions`, or hooks is never trivia.
 **Fresh session per dispatch.** The builder gets a *new* session with the full
 brief in the prompt, never a continued one from another task.
 
+- **Heavyweight local services on demand:** if a task needs local Docker
+  (Rancher Desktop/Lima) or a Tart VM, load the hidden `rancher-desktop` /
+  `macos-vm-ui-testing` skill by exact ID, start only for this task, stop
+  only what you started, and verify stopped before finishing.
+
 ## Step 3 — commit once
 
 ```sh

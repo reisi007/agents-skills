@@ -33,6 +33,7 @@ agents-skills/
 │   ├── laravel/             ← Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint)
 │   ├── macos-launcher/      ← hidden: CLI/TUI tool in Spotlight/Launchpad via a minimal ~/Applications/<Name>.app
 │   ├── macos-vm-ui-testing/ ← hidden: headless Tart VM + AX driver for testing any macOS .app UI without touching the host
+│   ├── rancher-desktop/     ← hidden: on-demand local Docker via Rancher Desktop/Lima (start only for the task, stop only what you started)
 │   ├── update-models/       ← live registry (opencode models, reload) + UPDATE/KEEP against the ocgo/cc price trackers
 │   ├── node-deps/           ← pnpm dependency policy: no pins, ranges + lockfile
 │   ├── permissions/         ← security policy: username isolation, secrets, macOS privacy, .env
