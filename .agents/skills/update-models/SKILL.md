@@ -173,7 +173,7 @@ needs a local plugin (`ctx.model.transform` + `editor.update(..., draft.enabled 
 false)`, never `editor.remove()` — issue #63100). The per-provider policy
 mechanism lives in `.agents/plugins/model-allowlist/config.json` under
 `policies`: one independent policy per `providerID`; providers without a policy
-are untouched. Only `openai` is configured, with the two stable aliases
+are untouched. Only `openai` is configured, with the four stable aliases
 (forwarding via `modelID` to the real OpenAI models), their 272k caps, and all
 other/future OpenAI models disabled.
 `opencode-go` is intentionally not configured and stays as provided (restrict

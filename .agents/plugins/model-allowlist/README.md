@@ -3,7 +3,7 @@
 A local OpenCode V2 plugin with three independent, config-driven jobs:
 
 1. **Allowlist policies** — one per provider, with downward-only caps.
-2. **Family latest aliases** — four stable picker aliases that forward to the
+2. **Family latest aliases** — six stable picker aliases that forward to the
    highest *stable numeric version* of one family in one provider's catalog.
 3. **Time-aware `worker` aliases** — two aliases that follow a runtime peak
    rule.
@@ -44,29 +44,32 @@ README.md    ← this file; full setup detail: hidden `repo-plugins` skill
 Keyed by `providerID`; absent provider = completely untouched. `enabled`
 non-empty means whitelist, empty means blacklist, `disabled` always wins.
 `limits` lower existing numeric `context`/`input` only — never raise or invent
-a limit. The shipped `openai` whitelist keeps exactly the two 272k aliases and
+a limit. The shipped `openai` whitelist keeps exactly the four 272k aliases and
 disables every other OpenAI model (including future ones). `opencode-go` has no
 policy: its catalog models and 300k aliases stay as configured.
 
 ### `familyAliases` — stable latest aliases
 
-Four rules, keyed `"providerID/family"`:
+Six rules, keyed `"providerID/family"`:
 
 | Key | Alias (picker ID) | Picker name | Cap |
 |---|---|---|---|
 | `openai/gpt-luna` | `luna-latest-272` | Luna latest (272k) | context/input 272000 |
 | `openai/gpt-terra` | `terra-latest-272` | Terra latest (272k) | context/input 272000 |
+| `openai/gpt-sol` | `sol-latest-272` | Sol latest (272k) | context/input 272000 |
+| `openai/gpt-astra` | `astra-latest-272` | Astra latest (272k) | context/input 272000 |
 | `opencode-go/deepseek-flash` | `deepseek-flash-latest` | DeepSeek Flash latest (300k) | context 300000 |
 | `opencode-go/hy-flash` | `hy-flash-latest` | Hy Flash latest (300k) | context 300000 |
 
 Each rule carries `alias`, `name`, a `versionPattern` (a regex with a named
-`version` group) and optional `limit` / `settings` overlays. The two OpenAI
+`version` group) and optional `limit` / `settings` overlays. The four OpenAI
 rules and this device's two Go rules carry caps; `luna-latest-272` also keeps
 `settings.reasoningEffort: "xhigh"`. The OpenAI rules cap `limit.context`
 **and** `limit.input` (272000 each); the Go rules cap `limit.context` only
 (300000), so their `input` stays the target's own. `output` stays inherited
-everywhere. Add another family by adding
-one key — no plugin code change is needed.
+everywhere. The OpenAI patterns exclude `-healthcare` harness variants, so a
+same-version healthcare model never ties with the bare model. Add another
+family by adding one key — no plugin code change is needed.
 
 Selection, in order:
 
@@ -79,6 +82,7 @@ Selection, in order:
    selected. `openai/gpt-luna` never forwards to `opencode-go/gpt-6-luna`.
 3. **Version from ID, never `release_date`** — the rule's pattern extracts a
    numeric tuple: `gpt-6-luna` → `[6]`, `gpt-6.1-terra` → `[6,1]`,
+   `gpt-6.2-sol` → `[6,2]`, `gpt-6.3-astra` → `[6,3]`,
    `deepseek-v4.1-flash` → `[4,1]`, `hy4-flash` → `[4]`. Hy5 outranks Hy4;
    DeepSeek v5 outranks v4.1; gpt-6.1 outranks gpt-6.
 4. **Stable over prerelease** — `preview`/`alpha`/`beta`/`rc`/`experimental`
@@ -126,12 +130,13 @@ when a computed target actually changes. Setup cleanup clears the timer.
 
 OpenCode applies config-declared model overrides in a **late** model transform,
 after external plugin transforms. A plugin therefore cannot change the
-`modelID` of an alias still declared in global `opencode.jsonc`. All four
+`modelID` of an alias still declared in global `opencode.jsonc`. All six
 family aliases are created in `ctx.provider.transform` and must **not** be
-declared under `providers.*.models` in global config. The two OpenAI aliases
+declared under `providers.*.models` in global config. The Luna/Terra aliases
 have been migrated: their fixed definitions were removed from the global
-config and the plugin now owns them with the same 272000 context/input caps
-and picker names. Keep an empty `providers.openai: {}` entry so the provider
+config; Sol/Astra exist only as plugin-owned aliases from the start. The
+plugin owns all four with the same 272000 context/input caps and picker
+names. Keep an empty `providers.openai: {}` entry so the provider
 stays active — it declares no `modelID`. Root `model` and every
 `agents.<role>.model` are untouched. The new Go aliases likewise exist only
 in this plugin — no global aliases.
@@ -175,9 +180,10 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 ```
 
-Expected: `openai/luna-latest-272` and `openai/terra-latest-272` both at
-`272000/272000`, forwarding to the highest stable `gpt-luna`/`gpt-terra`
-catalog version; `opencode-go/deepseek-flash-latest` and
+Expected: the four OpenAI aliases (`luna-latest-272`, `terra-latest-272`,
+`sol-latest-272`, `astra-latest-272`) all at `272000/272000`, forwarding to
+the highest stable `gpt-luna`/`gpt-terra`/`gpt-sol`/`gpt-astra` catalog
+version; `opencode-go/deepseek-flash-latest` and
 `opencode-go/hy-flash-latest` forwarding to the highest stable family version;
 `worker` / `worker-300k` sharing one target, distinct names, capped only on
 `worker-300k`. Reloads are covered by the offline unit suite (no network, no

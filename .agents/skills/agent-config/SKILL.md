@@ -163,7 +163,7 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   config actually selects a reduced-window alias — main agents (`plan`, `build`)
   the larger cap, subagents the smaller one — per `update-models`,
   `references/context-caps.md` (load it by exact ID). Apply the standing OpenAI
-  picker allowlist on **every** device too — the two stable OpenAI aliases
+  picker allowlist on **every** device too — the four stable OpenAI aliases
   forward to the real OpenAI models; a local
   `model-allowlist` plugin at `.agents/plugins/model-allowlist/` (with its
   README), loaded from the repo via the global `plugins` array so updates
@@ -175,12 +175,13 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
   policy; not a denylist: V2 has no native allowlist); the rule is in
   `model-preferences.md` (`openaiProvider`), with snippet, verification and a
   paste-ready prompt in `update-models/references/provider-allowlist.md` (load
-  `update-models` by exact ID). The same plugin also owns four stable family
-   aliases: `luna-latest-272` / `terra-latest-272` (OpenAI, 272000 context and
-   input) and `deepseek-flash-latest` / `hy-flash-latest` (OpenCode Go, 300000
-   context only, `input` inherited); they
+  `update-models` by exact ID). The same plugin also owns six stable family
+   aliases: `luna-latest-272` / `terra-latest-272` / `sol-latest-272` /
+   `astra-latest-272` (OpenAI, 272000 context and input) and
+   `deepseek-flash-latest` / `hy-flash-latest` (OpenCode Go, 300000 context
+   only, `input` inherited); they
    follow the top stable version of their family in the same provider's
-   catalog. All four must be plugin-owned — no fixed `providers.*.models`
+   catalog. All six must be plugin-owned — no fixed `providers.*.models`
    entries in global config, or its late overlay pins their `modelID`. Root
    `model` and every `agents.<role>.model` stay unchanged. The hidden
    `repo-plugins` skill (load by exact
@@ -274,7 +275,7 @@ setup if the source moved under you:
 | `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. Where an inline is a deliberate short form, a wording diff against the source is **not** drift, and re-expanding it to match the source is the mistake this row prevents. `build-verify.md` has no inline copy; `working-rules.md` is pointer-led from the global `AGENTS.md` — read the file when a session touches its topics (§2a; user decision 2026-12-10) |
 | `.agents/skills/*` (new skill) | nothing to wire (the dir is already registered) — but verify the skill resolves in a fresh session |
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
-| `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows the two plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias and verification procedure |
+| `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows the four plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias and verification procedure |
 | `agent-config/SKILL.md` (§2/§2a/§3) | `skills` paths, the global `AGENTS.md` inline, or MCP wiring may have changed — apply locally |
 | `.githooks/*`, README setup section | re-run the changed step (hook path, clone URL, install command) — **`.githooks/` no longer exists in this repo** (skills/docs/helper scripts, hook removed 2026-10-08): nothing to re-run, and do not re-create it |
 | none of the above | nothing to do |

@@ -1,11 +1,13 @@
 {
   "policies": {
     "openai": {
-      "enabled": ["luna-latest-272", "terra-latest-272"],
+      "enabled": ["luna-latest-272", "terra-latest-272", "sol-latest-272", "astra-latest-272"],
       "disabled": [],
       "limits": {
         "luna-latest-272": { "context": 272000, "input": 272000 },
-        "terra-latest-272": { "context": 272000, "input": 272000 }
+        "terra-latest-272": { "context": 272000, "input": 272000 },
+        "sol-latest-272": { "context": 272000, "input": 272000 },
+        "astra-latest-272": { "context": 272000, "input": 272000 }
       }
     }
   },
@@ -32,14 +34,26 @@
       "openai/gpt-luna": {
         "alias": "luna-latest-272",
         "name": "Luna latest (272k)",
-        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-.*)?$",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 },
         "settings": { "reasoningEffort": "xhigh" }
       },
       "openai/gpt-terra": {
         "alias": "terra-latest-272",
         "name": "Terra latest (272k)",
-        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-terra(?:-.*)?$",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-terra(?:-(?!healthcare(?:-|$)).*)?$",
+        "limit": { "context": 272000, "input": 272000 }
+      },
+      "openai/gpt-sol": {
+        "alias": "sol-latest-272",
+        "name": "Sol latest (272k)",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-sol(?:-(?!healthcare(?:-|$)).*)?$",
+        "limit": { "context": 272000, "input": 272000 }
+      },
+      "openai/gpt-astra": {
+        "alias": "astra-latest-272",
+        "name": "Astra latest (272k)",
+        "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-astra(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 }
       },
       "opencode-go/deepseek-flash": {

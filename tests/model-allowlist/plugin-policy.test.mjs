@@ -55,8 +55,12 @@ const updatesFor = (editor, providerID) =>
 const MODELS = [
   { providerID: "openai", id: "luna-latest-272", limit: { context: 272000, input: 500000 } },
   { providerID: "openai", id: "terra-latest-272", limit: { context: 272000, input: 500000 } },
+  { providerID: "openai", id: "sol-latest-272", limit: { context: 272000, input: 500000 } },
+  { providerID: "openai", id: "astra-latest-272", limit: { context: 272000, input: 500000 } },
   { providerID: "openai", id: "gpt-6-luna", limit: { context: 1000000, input: 500000 } },
   { providerID: "openai", id: "gpt-6.1-terra", limit: { context: 1000000, input: 500000 } },
+  { providerID: "openai", id: "gpt-6.2-sol", limit: { context: 1000000, input: 500000 } },
+  { providerID: "openai", id: "gpt-6.3-astra", limit: { context: 1000000, input: 500000 } },
   { providerID: "openai", id: "future-openai", limit: { context: 1000000 } },
   { providerID: "opencode-go", id: "hy4-flash", limit: { context: 1048576 } },
   { providerID: "opencode-go", id: "hy4-flash-300k", limit: { context: 300000 } },
@@ -67,15 +71,22 @@ const MODELS = [
   { providerID: "synthetic", id: "spam", limit: { context: 500000 } },
 ];
 
-test("config.json: one openai policy with two aliases and 272000 caps", () => {
+test("config.json: one openai policy with four aliases and 272000 caps", () => {
   assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
   assert.deepEqual(Object.keys(CONFIG.policies), ["openai"]);
   const policy = CONFIG.policies.openai;
-  assert.deepEqual(policy.enabled, ["luna-latest-272", "terra-latest-272"]);
+  assert.deepEqual(policy.enabled, [
+    "luna-latest-272",
+    "terra-latest-272",
+    "sol-latest-272",
+    "astra-latest-272",
+  ]);
   assert.deepEqual(policy.disabled, []);
   assert.deepEqual(policy.limits, {
     "luna-latest-272": { context: 272000, input: 272000 },
     "terra-latest-272": { context: 272000, input: 272000 },
+    "sol-latest-272": { context: 272000, input: 272000 },
+    "astra-latest-272": { context: 272000, input: 272000 },
   });
   // The worker targets live under the separate top-level `worker` key, not in
   // any policy: applyPolicy still leaves every opencode-go model untouched.
@@ -83,9 +94,18 @@ test("config.json: one openai policy with two aliases and 272000 caps", () => {
 });
 
 test("isSelectable: whitelist, blacklist and disabled-wins on plain model IDs", () => {
-  const enabled = new Set(["luna-latest-272", "terra-latest-272"]);
+  const enabled = new Set([
+    "luna-latest-272",
+    "terra-latest-272",
+    "sol-latest-272",
+    "astra-latest-272",
+  ]);
   const none = new Set();
   assert.equal(isSelectable("luna-latest-272", enabled, none), true);
+  assert.equal(isSelectable("sol-latest-272", enabled, none), true);
+  assert.equal(isSelectable("astra-latest-272", enabled, none), true);
+  assert.equal(isSelectable("gpt-6.2-sol", enabled, none), false);
+  assert.equal(isSelectable("gpt-6.3-astra", enabled, none), false);
   assert.equal(isSelectable("gpt-6-luna", enabled, none), false);
   assert.equal(isSelectable("future-model", enabled, none), false);
   assert.equal(isSelectable("future-model", none, none), true);
@@ -102,6 +122,16 @@ test("capFor: only configured caps of the given provider, no prototype fallbacks
     context: 272000,
     input: 272000,
   });
+  assert.deepEqual(capFor("sol-latest-272", limits), {
+    context: 272000,
+    input: 272000,
+  });
+  assert.deepEqual(capFor("astra-latest-272", limits), {
+    context: 272000,
+    input: 272000,
+  });
+  assert.equal(capFor("gpt-6.2-sol", limits), undefined);
+  assert.equal(capFor("gpt-6.3-astra", limits), undefined);
   assert.equal(capFor("gpt-6-luna", limits), undefined);
   assert.equal(capFor("hy4-flash", limits), undefined);
   assert.equal(capFor("constructor", limits), undefined);
@@ -117,17 +147,24 @@ test("applyPolicy reads policies from config, lists all models and never removes
   assert.deepEqual(none.updates, [], "no policies means no updates anywhere");
 });
 
-test("openai whitelist hides catalog/future models and caps only the two aliases", () => {
+test("openai whitelist hides catalog/future models and caps only the four aliases", () => {
   const editor = fakeEditor(MODELS);
   applyPolicy(editor, CONFIG);
   for (const key of [
     "openai/gpt-6-luna",
     "openai/gpt-6.1-terra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.3-astra",
     "openai/future-openai",
   ]) {
     assert.equal(editor.drafts.get(key)?.enabled, false, key);
   }
-  for (const key of ["openai/luna-latest-272", "openai/terra-latest-272"]) {
+  for (const key of [
+    "openai/luna-latest-272",
+    "openai/terra-latest-272",
+    "openai/sol-latest-272",
+    "openai/astra-latest-272",
+  ]) {
     assert.notEqual(editor.drafts.get(key)?.enabled, false, `${key} stays enabled`);
     assert.deepEqual(editor.drafts.get(key).limit, {
       context: 272000,
@@ -135,10 +172,14 @@ test("openai whitelist hides catalog/future models and caps only the two aliases
     });
   }
   assert.deepEqual(updatesFor(editor, "openai").sort(), [
+    "openai/astra-latest-272",
     "openai/future-openai",
     "openai/gpt-6-luna",
     "openai/gpt-6.1-terra",
+    "openai/gpt-6.2-sol",
+    "openai/gpt-6.3-astra",
     "openai/luna-latest-272",
+    "openai/sol-latest-272",
     "openai/terra-latest-272",
   ].sort());
 });
@@ -147,6 +188,8 @@ test("caps lower existing numeric limits only, never raise or touch other models
   const models = [
     { providerID: "openai", id: "luna-latest-272", limit: { context: 100000, input: 200000 } },
     { providerID: "openai", id: "terra-latest-272", limit: { context: 272000, input: 500000 } },
+    { providerID: "openai", id: "sol-latest-272", limit: { context: 272000, input: 500000 } },
+    { providerID: "openai", id: "astra-latest-272", limit: { context: 500000, input: 500000 } },
     { providerID: "openai", id: "gpt-6-luna", limit: { context: 1000000, input: 500000 } },
   ];
   const editor = fakeEditor(models);
@@ -156,6 +199,14 @@ test("caps lower existing numeric limits only, never raise or touch other models
     input: 200000,
   });
   assert.deepEqual(editor.drafts.get("openai/terra-latest-272").limit, {
+    context: 272000,
+    input: 272000,
+  });
+  assert.deepEqual(editor.drafts.get("openai/sol-latest-272").limit, {
+    context: 272000,
+    input: 272000,
+  });
+  assert.deepEqual(editor.drafts.get("openai/astra-latest-272").limit, {
     context: 272000,
     input: 272000,
   });
@@ -229,12 +280,16 @@ test("whitelisted aliases are re-enabled after a transform replay hides their te
   const models = [
     { providerID: "openai", id: "luna-latest-272", enabled: false, limit: { context: 500000, input: 500000 } },
     { providerID: "openai", id: "terra-latest-272", enabled: false, limit: { context: 500000 } },
+    { providerID: "openai", id: "sol-latest-272", enabled: false, limit: { context: 500000 } },
+    { providerID: "openai", id: "astra-latest-272", enabled: false, limit: { context: 500000 } },
     { providerID: "openai", id: "gpt-6-luna", enabled: true, limit: { context: 1000000 } },
   ];
   const editor = fakeEditor(models);
   applyPolicy(editor, CONFIG);
   assert.equal(editor.drafts.get("openai/luna-latest-272").enabled, true);
   assert.equal(editor.drafts.get("openai/terra-latest-272").enabled, true);
+  assert.equal(editor.drafts.get("openai/sol-latest-272").enabled, true);
+  assert.equal(editor.drafts.get("openai/astra-latest-272").enabled, true);
   assert.equal(editor.drafts.get("openai/gpt-6-luna").enabled, false);
   assert.deepEqual(editor.drafts.get("openai/luna-latest-272").limit, {
     context: 272000,
