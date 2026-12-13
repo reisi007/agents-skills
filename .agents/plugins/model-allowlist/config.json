@@ -35,8 +35,7 @@
         "alias": "luna-latest-272",
         "name": "Luna latest (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
-        "limit": { "context": 272000, "input": 272000 },
-        "settings": { "reasoningEffort": "xhigh" }
+        "limit": { "context": 272000, "input": 272000 }
       },
       "openai/gpt-terra": {
         "alias": "terra-latest-272",

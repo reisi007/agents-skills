@@ -64,8 +64,7 @@ The top-level `familyAliases` block has `quotaUrl` (same tracker document as
 ```jsonc
 "openai/gpt-luna":  { "alias": "luna-latest-272", "name": "Luna latest (272k)",
                       "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
-                      "limit": { "context": 272000, "input": 272000 },
-                      "settings": { "reasoningEffort": "xhigh" } }
+                      "limit": { "context": 272000, "input": 272000 } }
 // openai/gpt-terra -> terra-latest-272, same 272000/272000 caps
 // openai/gpt-sol -> sol-latest-272, same 272000/272000 caps (no settings override)
 // openai/gpt-astra -> astra-latest-272, same 272000/272000 caps (no settings override)

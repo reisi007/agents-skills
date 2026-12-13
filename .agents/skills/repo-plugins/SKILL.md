@@ -44,7 +44,7 @@ future — OpenAI model is disabled. Providers with no policy (including
 The plugin also owns six stable picker aliases, keyed
 `provider/family` in `config.json` under `familyAliases`: OpenAI
 `luna-latest-272` / `terra-latest-272` / `sol-latest-272` / `astra-latest-272`
-(all capped 272000/272000, the Luna one keeping `reasoningEffort: xhigh`) and
+(all capped 272000/272000) and
 OpenCode Go `deepseek-flash-latest` /
 `hy-flash-latest` (both capped at `300000` context, `input` inherited). They forward to the highest **stable
 numeric version** of their family in the **same provider's registered catalog**
