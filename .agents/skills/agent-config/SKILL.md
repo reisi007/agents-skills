@@ -41,6 +41,14 @@ can consume the same dir.
 - Same ID in two sources: later source wins, so the repo entry wins over any
   leftover project copy (low → high: builtin → compat → global → project →
   `skills` array).
+- **Remote skill catalogs (part of the standard setup):** besides the repo
+  directory, the global `skills` array carries the upstream tear catalog
+  (`https://raw.githubusercontent.com/anomalyco/tear/dev/skills/`, per the
+  tear README) — OpenCode loads the `tear` skill straight from upstream in
+  every session, with no vendored copy to keep in sync. It is the skill the
+  build-verify tear gate refers to (build-verify skill, Step 2); an upstream
+  tear update reaches every machine with this entry and no commit here.
+  Verbatim: `references/snippets.md` §1.
 
 ## 2a. Always-on rules — inlined into an `AGENTS.md`
 

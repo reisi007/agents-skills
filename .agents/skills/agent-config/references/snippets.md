@@ -10,7 +10,8 @@ home — never a concrete machine layout. Decisions and wiring rules live in
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
 "skills": [
-  "/Users/<user>/dev/agents-skills/.agents/skills"
+  "/Users/<user>/dev/agents-skills/.agents/skills",
+  "https://raw.githubusercontent.com/anomalyco/tear/dev/skills/"
 ],
 ```
 
