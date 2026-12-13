@@ -63,13 +63,26 @@ Four cases where a second run — narrowed where that suffices — has real valu
 4. **No output quoted**: that is a claim, not evidence — the verifier demands
    the output instead of standing in for it.
 
+Tear verify (skill Step 2) is a mechanical gate like the others: a triggered
+tear run quoted with repo-local command, counts and seed — and a replay
+token on failure — is trusted and not re-run. The four exceptions apply
+unchanged; in particular a protocol/concurrency diff whose report does not
+cover the changed surface (exception 3) may justify one narrow replay of the
+quoted token or suite, and a tear claim without output or seed falls under
+exception 4. The same holds for every reviewer, specialists included: on a
+triggered security review of a protocol/parser/concurrency surface, the
+security reviewer checks the quoted tear run under this rule — trusted when
+quoted, replayed narrowly only under the exceptions — instead of restating
+or ignoring it.
+
 ## Template — first run (`nach-verify: false`)
 
 ```
 Project: <path>   Task: <what>
 nach-verify: false
 Range: git diff origin/main...HEAD  (list the commits you saw)
-Gates reported: <command — result, with the quoted output>
+Gates reported: <command — result, with the quoted output; tear verify:
+  <quoted run, or `tear: n/a (no trigger)`>>
 Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
 
 Check: the range against the commission — completeness, smallest change, does it
@@ -86,7 +99,8 @@ nach-verify: true
 Previous round: <last verdict + finding list>
 Range: git diff origin/main...HEAD  (the amended range, not the delta since
   the last review — a fix that moved the finding shows only there)
-Gates reported: <command — result, with the quoted output>
+Gates reported: <command — result, with the quoted output; tear verify:
+  <quoted run, or `tear: n/a (no trigger)`>>
 Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
 
 Check: the range against the commission; the gates only under one of the four

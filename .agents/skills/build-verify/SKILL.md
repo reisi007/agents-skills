@@ -94,6 +94,23 @@ permissions, plugins, `instructions`, or hooks is never trivia.
 **Fresh session per dispatch.** The builder gets a *new* session with the full
 brief in the prompt, never a continued one from another task.
 
+**Tear verify — triggered, not blanket.** When the change touches stateful or
+concurrent code, parsers/codecs/round-trips, protocols, or a flaky race, the
+builder brief includes a pass-1 tear test — one property or model, minimal
+state (only state the system under test just returned; no shadow
+implementation) — plus a planted-bug proof that the test can fail. The test
+follows the [upstream tear skill](https://github.com/anomalyco/tear/blob/dev/skills/tear/SKILL.md),
+registered in the global OpenCode setup (agent-config §2) so it is available
+in every session. The run is then a mechanical gate (Step 3): quote the
+repo-local tear command with its counts and seed, and a replay token on
+failure. One seed is not evidence — repeat seeds / raise the run count where
+the harness supports it (the hans hunt's session property passed one seed and
+failed the next; the oracle, not the product, was wrong). No trigger → no run
+to quote, but the footer still states `tear: n/a (no trigger)` explicitly
+(Step 3); trivia never triggers it. No literal `tear verify` CLI is assumed:
+each repo defines its own command in its `AGENTS.md` (e.g. a test target),
+and that command is what gets quoted.
+
 - **Heavyweight local services on demand:** if a task needs local Docker
   (Rancher Desktop/Lima) or a Tart VM, load the hidden `rancher-desktop` /
   `macos-vm-ui-testing` skill by exact ID, start only for this task, stop
@@ -115,6 +132,10 @@ Headline: Conventional Commits (`feat|fix|docs|refactor|test|chore|perf` +
 optional scope). **One commit per task.** A number in the message that claims
 something about the commit or its gates names what it measures — state and
 scope. The `Verify:` footer is rewritten once the review has a verdict.
+When tear triggered (Step 2), the gates quoted for the footer include the
+tear run — `tear verify: <repo-local command> green (<n> properties/models,
+seed <seed>)` — or `tear: n/a (no trigger)` explicitly; an unquoted tear
+claim counts as no evidence, like any other gate.
 
 **In a tree where other sessions work the paths are not optional**:
 `git commit -- <path>` takes only the named paths, a bare `git commit` takes the
@@ -134,8 +155,9 @@ git log --oneline origin/main..HEAD
 
 Briefing, contract and the redo template:
 [`references/verifier-prompt.md`](references/verifier-prompt.md). It checks the
-substance, not the mechanical gates — those are `ratchet check` and the CI, and
-they are **not re-run** on the reviewer's word.
+substance, not the mechanical gates — those are `ratchet check`, the CI and a
+triggered tear run (Step 2), and they are **not re-run** on the reviewer's
+word.
 
 **Specialists run in parallel when the diff triggers them.** Whenever a diff
 signal triggers an area, the general verifier is not the only voice: dispatch
