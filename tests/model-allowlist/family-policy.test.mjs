@@ -115,7 +115,7 @@ test("config.json owns six provider/family rules; arrays are the shipped ones", 
   assert.deepEqual(FAMILIES["openai/gpt-terra"].limit, { context: 272000, input: 272000 });
   assert.deepEqual(FAMILIES["openai/gpt-sol"].limit, { context: 272000, input: 272000 });
   assert.deepEqual(FAMILIES["openai/gpt-astra"].limit, { context: 272000, input: 272000 });
-  assert.equal(FAMILIES["openai/gpt-luna"].settings.reasoningEffort, "xhigh");
+  assert.equal(FAMILIES["openai/gpt-luna"].settings, undefined, "no settings overlay on any OpenAI rule");
   assert.equal(FAMILIES["openai/gpt-sol"].settings?.reasoningEffort, undefined);
   assert.equal(FAMILIES["openai/gpt-astra"].settings?.reasoningEffort, undefined);
   assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 300000, "capped by the device config");
@@ -332,7 +332,7 @@ test("applyFamilyAliases copies catalog metadata and applies only rule caps/sett
   assert.equal(luna.modelID, "gpt-6-luna");
   assert.equal(luna.name, "Luna latest (272k)");
   assert.deepEqual(luna.limit, { context: 272000, input: 272000, output: 32000 });
-  assert.equal(luna.settings.reasoningEffort, "xhigh");
+  assert.equal(luna.settings.reasoningEffort, undefined);
   assert.equal(luna.settings.temperature, 0.2, "other settings survive");
   assert.deepEqual(luna.cost, [{ input: 0.1 }], "cost comes from the actual target");
   assert.deepEqual(luna.capabilities, { reasoning: true, tools: true });

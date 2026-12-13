@@ -168,8 +168,8 @@ them from its `familyAliases` rules (`openai/gpt-luna`, `openai/gpt-terra`,
 stable catalog version (today `gpt-6-luna` / `gpt-6.1-terra` / `gpt-6.2-sol` /
 `gpt-6.3-astra`), capped at
 `limit.context` and `limit.input` = 272000, with
-`settings.reasoningEffort: xhigh` on the Luna alias — model settings, not
-variants; variants are allowed and configurable. Do NOT declare the aliases
+no fixed `reasoningEffort` on any alias; variants are allowed and
+configurable. Do NOT declare the aliases
 under `providers.openai.models` in the global `opencode.jsonc` (the config
 overlay runs after plugin transforms and would pin the `modelID`); keep only
 the empty `"openai": {}` entry so the provider stays active.

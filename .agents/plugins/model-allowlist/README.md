@@ -63,8 +63,8 @@ Six rules, keyed `"providerID/family"`:
 
 Each rule carries `alias`, `name`, a `versionPattern` (a regex with a named
 `version` group) and optional `limit` / `settings` overlays. The four OpenAI
-rules and this device's two Go rules carry caps; `luna-latest-272` also keeps
-`settings.reasoningEffort: "xhigh"`. The OpenAI rules cap `limit.context`
+rules and this device's two Go rules carry caps; no OpenAI rule carries a
+`settings` overlay. The OpenAI rules cap `limit.context`
 **and** `limit.input` (272000 each); the Go rules cap `limit.context` only
 (300000), so their `input` stays the target's own. `output` stays inherited
 everywhere. The OpenAI patterns exclude `-healthcare` harness variants, so a
