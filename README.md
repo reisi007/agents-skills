@@ -25,7 +25,7 @@ agents-skills/
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration
 │   ├── build-verify/        ← push flow in detail: range review, amend, commit schema, triggered specialist reviews (security/architecture/performance/a11y/UI)
-│   ├── codegraph-project-setup/  ← bootstrap: codegraph init + pre-commit hook + AGENTS.md
+│   ├── project-setup/  ← new-project bootstrap: AGENTS.md, gates, skills marker, icon, CodeGraph for code projects (/setup)
 │   ├── docker-test-image/  ← E2E/CI test image: environment-only, browser version from the lockfile
 │   ├── generated-docs/      ← documentation generated from a source of truth, checked for drift
 │   ├── ghcr-visibility/  ← Container package visibility and pull authorisation: private-package pull failure, too-late login, PATCH-404 trap, fork PRs
@@ -54,7 +54,7 @@ Rules reach a session through `AGENTS.md` inlining — the global config carries
 no `instructions` key.
 
 Hidden skills (`opencode/autoinvoke: false`, e.g. `agent-config`,
-`codegraph-project-setup`, `repo-plugins`) are not advertised in a session's
+`project-setup`, `repo-plugins`) are not advertised in a session's
 system prompt — load them by exact ID.
 
 ## CI — the skill budget (ratchet)
@@ -165,7 +165,7 @@ Why the rules in `AGENTS.md` read the way they do — kept out of that file on p
 ## Related
 
 - `macos-launcher` — CLI/TUI tool in Spotlight/Launchpad via a minimal app bundle (hidden — load by exact ID)
-- `codegraph-project-setup` — CodeGraph index + hook for new projects (hidden — load by exact ID)
+- `project-setup` — new-project setup incl. CodeGraph for code projects, gates, skills marker and project icon (hidden — load by exact ID; `/setup` command)
 - `agent-config` — global agent configuration (single source of truth) (hidden — load by exact ID)
 
 ## License

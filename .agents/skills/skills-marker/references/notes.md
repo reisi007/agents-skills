@@ -143,7 +143,7 @@ offen, ob das Projekt den Inhalt inzwischen selbst braucht.
 
 ## Fallstrick: der Marker fehlt
 
-Fehlt `AGENTS.skills.md`, ist das Projekt **nicht gescaffoldet** — `codegraph-project-setup`,
+Fehlt `AGENTS.skills.md`, ist das Projekt **nicht gescaffoldet** — `project-setup`,
 Schritt 2.5. Der Marker ist die Datei, in der das Ergebnis der Prüfung steht; ohne sie hat der
 nächste Pull nichts, was er fortschreiben könnte.
 
