@@ -5,10 +5,12 @@
       "value": 2
     },
     "description-chars-max": {
-      "value": 403
+      "value": 214,
+      "reason": "Keep the longest trigger compact (#101)"
     },
     "description-chars-total": {
-      "value": 688
+      "value": 330,
+      "reason": "Keep trigger text, move procedure to skill bodies (#101)"
     },
     "gates-untouched": {
       "value": 0
@@ -25,7 +27,8 @@
       "reason": "Constant ceiling of four files for the repo-loaded plugin directory (index.ts, README + one helper each)"
     },
     "rule-file-max-lines": {
-      "value": 80
+      "value": 27,
+      "reason": "Compact repo instructions without dropping duties (#101)"
     },
     "rule-file-name": {
       "value": 0

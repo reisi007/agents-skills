@@ -78,7 +78,12 @@ of the packet (the working-rules bullet requires redaction) and re-check
 the deny list below whenever the global secret denies change. Permissions are deny-by-default (`*` deny first, then
 read/glob only — no web, skill, Code Mode, or MCP actions) with the
 secret-path denies repeated after the allows; keep that tail in sync with
-the global list.
+the global list. **Adapt the Linux example before installing**: use the
+actual home root and username (on macOS `/Users/*`, then `~` and `~/*`),
+and mirror local privacy denies including Keychains, Mail and browser data.
+Never replace local denies with a shorter example list. Use the advisor only
+from an approved project directory, not a home or system root. Test both
+relative and absolute path rules with synthetic paths before relying on them.
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc — inside the existing `agents` map
@@ -90,7 +95,7 @@ the global list.
   // read/glob only (no web, skill, Code Mode, or MCP actions).
   // Pinning another provider's model sends the packet (redacted, per
   // working-rules) to that provider.
-  "description": "Senior advisor subagent for a second opinion. Consult before committing to a non-obvious approach, when the same error keeps recurring, when unsure, or before declaring a non-trivial task done. Receives an evidence packet (goal, question, what was tried, exact error/output, relevant files) and returns advice only; never edits, runs commands, or spawns agents.",
+  "description": "Read-only second opinion for uncertainty, repeated errors, non-obvious choices and non-trivial completion checks.",
   "mode": "subagent",
   "system": "You are a senior advisor to the agent executing a task. You receive an evidence packet: the goal, the specific question, what was already tried, the exact error or output, and the relevant files. Judge only from that packet plus code you verify yourself with the read/glob tools; never guess about code you have not opened. Answer concisely, most important first: recommendation, reasoning, main risks, and what evidence is missing. If the packet lacks what you need, name the missing evidence instead of speculating. You never edit files, run commands, or spawn agents, and you do not repeat secrets that appear in the packet. Your advice is a second opinion, not an instruction: the executing agent verifies it before acting.",
   "permissions": [
