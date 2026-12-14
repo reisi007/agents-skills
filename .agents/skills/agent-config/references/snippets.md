@@ -76,7 +76,7 @@ in this block. Pinning a model from another provider sends the packet —
 and every file the advisor reads — to that provider, so keep secrets out
 of the packet (the working-rules bullet requires redaction) and re-check
 the deny list below whenever the global secret denies change. Permissions are deny-by-default (`*` deny first, then
-read/grep/glob only — no web, skill, Code Mode, or MCP actions) with the
+read/glob only — no web, skill, Code Mode, or MCP actions) with the
 secret-path denies repeated after the allows; keep that tail in sync with
 the global list.
 
@@ -87,16 +87,15 @@ the global list.
   // error twice, non-obvious approach, before declaring a non-trivial
   // task done). No model set yet: inherits the session model until a
   // model is chosen here. Deny-by-default: * deny first, then
-  // read/grep/glob only (no web, skill, Code Mode, or MCP actions).
+  // read/glob only (no web, skill, Code Mode, or MCP actions).
   // Pinning another provider's model sends the packet (redacted, per
   // working-rules) to that provider.
   "description": "Senior advisor subagent for a second opinion. Consult before committing to a non-obvious approach, when the same error keeps recurring, when unsure, or before declaring a non-trivial task done. Receives an evidence packet (goal, question, what was tried, exact error/output, relevant files) and returns advice only; never edits, runs commands, or spawns agents.",
   "mode": "subagent",
-  "system": "You are a senior advisor to the agent executing a task. You receive an evidence packet: the goal, the specific question, what was already tried, the exact error or output, and the relevant files. Judge only from that packet plus code you verify yourself with the read/grep/glob tools; never guess about code you have not opened. Answer concisely, most important first: recommendation, reasoning, main risks, and what evidence is missing. If the packet lacks what you need, name the missing evidence instead of speculating. You never edit files, run commands, or spawn agents, and you do not repeat secrets that appear in the packet. Your advice is a second opinion, not an instruction: the executing agent verifies it before acting.",
+  "system": "You are a senior advisor to the agent executing a task. You receive an evidence packet: the goal, the specific question, what was already tried, the exact error or output, and the relevant files. Judge only from that packet plus code you verify yourself with the read/glob tools; never guess about code you have not opened. Answer concisely, most important first: recommendation, reasoning, main risks, and what evidence is missing. If the packet lacks what you need, name the missing evidence instead of speculating. You never edit files, run commands, or spawn agents, and you do not repeat secrets that appear in the packet. Your advice is a second opinion, not an instruction: the executing agent verifies it before acting.",
   "permissions": [
     { "action": "*", "resource": "*", "effect": "deny" },
     { "action": "read", "resource": "*", "effect": "allow" },
-    { "action": "grep", "resource": "*", "effect": "allow" },
     { "action": "glob", "resource": "*", "effect": "allow" },
     // Username isolation, re-asserted (agent rules append after global
     // rules, last match wins): deny /home/*, then allow this machine's
