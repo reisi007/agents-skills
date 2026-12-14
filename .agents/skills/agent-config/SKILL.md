@@ -65,7 +65,8 @@ pointed at, see below) delivers nothing (verbatim: `references/snippets.md` §2)
 
 **What is actually always-on is rule text inlined into an `AGENTS.md`.** The
 global `~/.config/opencode/AGENTS.md` is kept near-empty: a pointer to
-`.agents/rules/working-rules.md` and this machine's host facts only
+`.agents/rules/working-rules.md`, this machine's host facts, and
+short-form duties inlined from rule files (e.g. advisor escalation) only
 (2026-12-10 slimming — the CodeGraph block went because the MCP server's
 instructions already reach every session, and the former question rule was
 discontinued). The pointer is pointer-led retrieval, the one documented
@@ -285,6 +286,7 @@ setup if the source moved under you:
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
 | `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows the four plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias and verification procedure |
 | `agent-config/SKILL.md` (§2/§2a/§3) | `skills` paths, the global `AGENTS.md` inline, or MCP wiring may have changed — apply locally |
+| `agent-config/references/snippets.md` §6 | re-apply the `advisor` agent block to the global `opencode.jsonc`; keep the `AGENTS.md` inline duty and the `working-rules.md` source in sync |
 | `.githooks/*`, README setup section | re-run the changed step (hook path, clone URL, install command) — **`.githooks/` no longer exists in this repo** (skills/docs/helper scripts, hook removed 2026-10-08): nothing to re-run, and do not re-create it |
 | none of the above | nothing to do |
 
