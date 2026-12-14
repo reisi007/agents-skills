@@ -24,7 +24,7 @@ machine/project online.
 | `~/.config/opencode/AGENTS.md` | Global agent instructions (host facts + working-rules pointer, …) |
 | `~/dev/agents-skills/` | **Central skills repo** (GitHub `reisi007/agents-skills`) — the only home of own skills |
 | `~/.agents/skills/` | Cross-agent compat source for third-party/official skills (daisyui, find-skills, opentui) — NOT for own skills. Project-specific skills are **not** symlinked in here (symlinks for `blog-beitrag`/`testimonial` removed 2026-10-17): they are found through the project's own `.agents/skills/` and would otherwise load into every unrelated session. |
-| `~/.config/opencode/commands/` | Slash commands: one file per command, `~/.config/opencode/commands/<name>.md`, filename = command name; body = prompt template, `$ARGUMENTS` = the argument string (templates do **not** expand `@path`). The **versioned source/template** for own commands lives in the repo under `.agents/commands/`; the machine files are **created by the agent** from those templates (a copy of the file contents), **not** by the user and **not** via symlink. Two own commands: `update-models` and `security-review`. New commands still appear only on explicit request (user rule 2026-10-17) — rare flows go through `/skills` (§7) instead. |
+| `~/.config/opencode/commands/` | Slash commands: one file per command, `~/.config/opencode/commands/<name>.md`, filename = command name; body = prompt template, `$ARGUMENTS` = the argument string (templates do **not** expand `@path`). The **versioned source/template** for own commands lives in the repo under `.agents/commands/`; the machine files are **created by the agent** from those templates (a copy of the file contents), **not** by the user and **not** via symlink. Three own commands: `update-models`, `security-review` and `setup` (loads the hidden `project-setup` skill by exact ID for new projects). New commands still appear only on explicit request (user rule 2026-10-17) — rare flows go through `/skills` (§7) instead. |
 
 ## 2. Skills repo registration (the `skills` array)
 
@@ -119,7 +119,7 @@ gets it automatically — no per-project MCP entry needed (verbatim:
   reachable; but the `codegraph_*` tools only *return useful data* when the
   active project has a `.codegraph/` index (codegraph resolves the nearest
   index at/above the queried path). Without an index, use Read/Grep instead
-  or run `codegraph init` in the project — see the `codegraph-project-setup`
+  or run `codegraph init` in the project — see the `project-setup`
   skill.
 - **Context cost of the server's own playbook (measured 2026-10-17):** codegraph
   ships its agent guidance inside the MCP `initialize` response
@@ -145,7 +145,7 @@ gets it automatically — no per-project MCP entry needed (verbatim:
 
 ## 4. CodeGraph per project (quick reference)
 
-For the full runbook see the `codegraph-project-setup` skill: `codegraph init`
+For the full runbook see the `project-setup` skill: `codegraph init`
 (index + gitignore), commit the gitignore, install the hook from that skill's
 `templates/pre-commit.sh`, `git config core.hooksPath .githooks`, then verify
 (`codegraph status`, `git hook run pre-commit` → `codegraph: index synced`).
@@ -196,10 +196,11 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
    `repo-plugins` skill (load by exact
    ID) covers repo-loaded plugin installation and the time-aware `worker` /
    `worker-300k` aliases. Bootstrap work
-  then loads `codegraph-project-setup` and `permissions` **by
+  then loads `project-setup` and `permissions` **by
   exact ID** (both are hidden, §7).
-- **New project:** follow `codegraph-project-setup` (init + hook + AGENTS.md +
-  GitHub Issues for open work) — load it **by exact ID** (hidden), as above. Do NOT create
+- **New project:** follow `project-setup` (the `/setup` command; AGENTS.md +
+  GitHub Issues, canonical gates, skills marker, conditional project icon,
+  CodeGraph init + hook for code projects only) — load it **by exact ID** (hidden), as above. Do NOT create
   new skills in the project — add them to agents-skills instead.
 
 ## 6. Commit convention (agents-skills repo)
@@ -233,7 +234,7 @@ footer and the `nach-verify` flag apply as in every other repo.
 
 | Skills | Location |
 |---|---|
-| Own skills (`ui-review`, `codegraph-project-setup`, `agent-config`, …) | `agents-skills/.agents/skills/` only |
+| Own skills (`ui-review`, `project-setup`, `agent-config`, …) | `agents-skills/.agents/skills/` only |
 | Rule files (`build-verify`, `working-rules`) | `agents-skills/.agents/rules/` only — always-on only where their text is inlined into an `AGENTS.md` (§2a) |
 | Official/third-party packs installed by tools (daisyui, find-skills, stripe-*, …) | where the installer put them (`~/.agents/skills`, project `.agents/skills`, …) — not in agents-skills |
 | Project-specific skills (nx-*, blog-beitrag, testimonial, …) | their project — not in agents-skills |
@@ -245,7 +246,7 @@ in the model's advertised list, but stay registered and load by exact ID — pic
 them in the `/skills` list, type `@<id>` in a prompt, or call the `skill` tool with
 the exact ID. They are no longer exposed as `/<id>` slash commands by the skill
 system (§1) — the repo's own command templates (`update-models`,
-`security-review`) are separate files and stay. Reachable from here:
+`security-review`, `setup`) are separate files and stay. Reachable from here:
 
 | ID | Trigger (one line) |
 |---|---|
@@ -264,7 +265,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `skills-marker` | per-project skills cursor `AGENTS.skills.md` (which commit was checked) |
 | `tailscale-serve` | expose a local dev server on the tailnet via `tailscale serve` |
 | `web-audit` | full live-site audit (SEO, images, performance) → self-contained archive |
-| `codegraph-project-setup` | bootstrap CodeGraph (index + git hook) + project conventions |
+| `project-setup` | new-project setup: conventions, gates, skills marker, conditional icon, CodeGraph for code projects; entered via `/setup` |
 | `permissions` | OpenCode permission policy: username isolation, secrets, `.env`, external_directory |
 | `update-models` | stale model list, the models refresh/reload command, reviewing or updating the configured models, a model ID about to be written into `opencode.jsonc` (twin + capability gate) |
 | `github-ci-filters` | GitHub Actions `paths`/`paths-ignore` filters; docs-only commits triggering CI; a PR stuck on a pending check (branch-protection trap) |

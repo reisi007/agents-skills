@@ -134,7 +134,7 @@ gibt" — im Zweifel gewinnt **ja** mit offener Position, nicht **nein**.
 
 ## 5. Nach einem `git pull` im Skills-Repo
 
-1. **Marker lesen** → `<marker-sha>`. Fehlt die Datei: `codegraph-project-setup`, Schritt 2.5.
+1. **Marker lesen** → `<marker-sha>`. Fehlt die Datei: `project-setup`, Schritt 2.5.
 2. **Range bilden** (Kommandos aus §3) → Liste der betroffenen Skills.
 3. **Regel-Drift prüfen:** die eingebetteten Regeln in `~/.config/opencode/AGENTS.md` gegen ihre
    Quelle in `.agents/rules/*` prüfen — Drift ist eine geänderte **Pflicht** (`agent-config` §8).
