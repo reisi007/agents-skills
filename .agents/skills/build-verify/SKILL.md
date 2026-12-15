@@ -74,7 +74,7 @@ overrides this responsibility (Rule 4).
 A **different** subagent than author reviews once, before push. Object: `git diff origin/main...HEAD` + `git log --oneline origin/main..HEAD`. Briefing/contract/redo template: [`references/verifier-prompt.md`](references/verifier-prompt.md) — open at Step 4.
 Check fit, completeness and minimality across rounds: a later commit can undo an earlier fix. Trust quoted mechanical gates (`ratchet check`, CI, triggered tear) except under the four verifier-prompt exceptions.
 
-**Specialists in parallel when diff triggers them:** one fresh-session specialist per triggered area (security/architecture/performance/accessibility), same round/range/contract; UI → `ui-review` skill instead (capture + vision by main agent, no vision subagent).
+**Specialists in parallel when diff triggers them:** one fresh-session specialist per triggered area (security/architecture/performance/accessibility), same round/range/contract; UI → `ui-review` skill instead (capture + vision by main agent, no vision subagent). If the project declares a golden gate, UI review also loads hidden `visual-goldens` by exact ID.
 One merged report: `critical`/`high` from any reviewer blocks `APPROVED`; fixes land in one shared Step-5 redo; only blocking-flagging specialists re-review.
 Reviews dispatch together; gates stay sequential (Rule 8). Read the trigger table in [`references/specialist-reviews.md`](references/specialist-reviews.md) first, then only the applicable checklists/templates.
 

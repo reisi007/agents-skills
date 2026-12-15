@@ -15,6 +15,8 @@ Technology-neutral core loop:
 The screenshot set is **intentionally separate from functional tests** (where the
 stack allows): not a test, never asserts behavior, only *captures pixels* for a
 human or you to judge. Nothing gates CI unless the project explicitly says so.
+If the project declares a golden gate, the hidden `visual-goldens` skill
+governs baselines, updates and gating; review captures remain separate.
 
 > For a **full live-site audit** (SEO, image quality, performance, content) rather
 > than an in-app visual pass, load the hidden `web-audit` skill by exact ID.
@@ -121,6 +123,8 @@ separate verifier). After a change:
    appeared) — re-read if the difference is too fine-grained to call confidently.
 3. Re-run affected flow tests; verifier re-checks corrected paths. Re-verify the
    whole affected batch before closing the loop.
+4. With a golden gate, re-baselining follows `visual-goldens` (inspect every
+   changed image, list changed goldens in the PR).
 
 ## Adding views / states
 
@@ -143,3 +147,4 @@ login-bearing seeds cached per worker (see Playwright adapter).
 - `references/adapters/playwright/harness.md` — Playwright capture harness.
 - `references/adapters/playwright/templates/` — copyable Playwright starting points.
 - `references/adapters/rune/harness.md` — Rune fixtures, geometry checks, live screenshot.
+- Hidden `visual-goldens` skill (load by exact ID) — golden baselines, updates and gate when the project declares one.

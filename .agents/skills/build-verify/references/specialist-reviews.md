@@ -281,6 +281,11 @@ fix `medium` this round unless explicitly deferred; `low`/`info` are notes.
 After fixes re-capture only affected views/states/viewports and consumers of
 changed shared components/tokens. Diff old vs new.
 
+Golden gate present (committed baselines dir / update switch in project docs)
+→ load hidden `visual-goldens` by exact ID. A missing baseline, unexplained
+drift, or a re-baseline without a listed reason is a finding (`critical`/`high`
+per contract when it hides an unintended visual change).
+
 Sources: NN/g severity ratings — https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems ·
 Percy visual regression guide — https://percy.io/blog/visual--regression-testing ·
 Playwright screenshots (consistent environment, masking) —

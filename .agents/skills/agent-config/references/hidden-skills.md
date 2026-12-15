@@ -4,7 +4,7 @@
 > skills are hidden (`metadata.opencode/autoinvoke: false`). Load by exact ID via `/skills`,
 > `@<id>`, or the `skill` tool.
 
-23 situational skills carry `metadata.opencode/autoinvoke: false`: they are
+24 situational skills carry `metadata.opencode/autoinvoke: false`: they are
 **not** in the model's advertised list, but stay registered and load by exact
 ID. They are no longer exposed as `/<id>` slash commands by the skill system
 (§1) — the repo's own command templates (`update-models`, `security-review`,
@@ -28,6 +28,7 @@ ID. They are no longer exposed as `/<id>` slash commands by the skill system
 | `security-review` | commissioned security review: enumerate surfaces, prove findings, close all in waves; also auto-triggered diff-scoped from build-verify Step 4 |
 | `skills-marker` | per-project skills cursor `AGENTS.skills.md` (which commit was checked) |
 | `tailscale-serve` | expose a local dev server on the tailnet via `tailscale serve` |
+| `visual-goldens` | GUI project should gate unintended visual changes with checked-in golden/baseline images; creating/updating/reviewing golden baselines; a UI diff lacking its golden update |
 | `web-audit` | full live-site audit (SEO, images, performance) → self-contained archive |
 | `project-setup` | new-project setup: conventions, gates, skills marker, conditional icon, CodeGraph for code projects; entered via `/setup` |
 | `permissions` | OpenCode permission policy: username isolation, secrets, `.env`, external_directory |
