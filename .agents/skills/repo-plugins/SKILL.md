@@ -1,6 +1,6 @@
 ---
 name: Repo Plugins
-description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and the time-aware worker aliases.'
+description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and time-aware worker aliases, and the model-fallback quota fallback chains.'
 metadata:
   opencode/autoinvoke: false
 ---
@@ -9,25 +9,30 @@ metadata:
 
 The repo owns plugins under `.agents/plugins/`, loaded from the versioned repo:
 `git pull` updates code and config, with no machine copy or symlink. This hidden
-skill is loaded by exact ID during setup; the shipped plugin is `model-allowlist`.
+skill is loaded by exact ID during setup; two plugins are shipped:
+`model-allowlist` (policies, family/worker aliases) and `model-fallback`
+(quota/budget fallback chains).
 Extended detail lives in [`references/details.md`](references/details.md).
 
 ## Install (per device)
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
-"plugins": ["/absolute/path/to/agents-skills/.agents/plugins/model-allowlist"]
+"plugins": [
+  "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
+  "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+]
 ```
 
 Configured local paths must be directories. Remove stale copies —
 `~/.config/opencode/plugins/openai-allowlist/` or `openai-allowlist.ts` (also an
-older `model-allowlist/` copy or direct `model-allowlist.ts`): auto-discovery
-would register the ID twice. Restart the service; a plain `reload` can report a
-stale catalog:
+older `model-allowlist/` or `model-fallback/` copy, or a direct
+`model-allowlist.ts` / `model-fallback.ts`): auto-discovery would register the
+ID twice. Restart the service; a plain `reload` can report a stale catalog:
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist / local must appear
+opencode plugin list          # model-allowlist / local and model-fallback / local must appear
 ```
 
 ## What `model-allowlist` does
@@ -122,6 +127,24 @@ Configure the map in `config.json` only, never in global config. Missing or
 invalid entries are ignored, and a config without `variants` leaves the
 catalog's own variants untouched.
 
+## Quota fallback chains (`model-fallback`)
+
+`.agents/plugins/model-fallback/config.json` maps a failed model key
+`provider/model` to an ordered chain of `provider/model[#variant]` entries;
+nested chain keys expand in place. On a quota-class error (`quotaErrorTypes`:
+`provider.quota`, `provider.free-limit`, `provider.go-limit`,
+`provider.budget-limit`, `provider.model-budget-limit`) the failed model is
+marked cooling (`retryAfterMs` or `cooldownMs` 900000, clamped to
+`minCooldownMs` 60000 / `maxCooldownMs` 86400000) and the next available entry
+is retried with `retryDelayMs` (0). Same-provider hops are transparent per
+request via `experimental.model.resolve`; a cross-provider hop (or a pick the
+resolve hook would not route) persists the session model via
+`ctx.session.switchModel`, so the session stays on it.
+No chain or no candidate leaves the original error; OpenCode still caps at 10
+retries per step; cooldowns are in-memory and reset with the service. The
+plugin owns no models and changes no root/agent selection; `model-allowlist`
+aliases are valid chain entries. Detail: `.agents/plugins/model-fallback/README.md`.
+
 ## Usage prompts
 
 - "Use `worker` for the long background analysis; it follows the current
@@ -133,16 +156,17 @@ catalog's own variants untouched.
 
 ## Change procedure
 
-1. Edit `config.json` (targets, cap, variant map, optional fallback schedule) in
+1. Edit `config.json` (targets, cap, variant map, optional fallback schedule for
+   `model-allowlist`; chains, error types, cooldowns for `model-fallback`) in
    the repo, not a machine copy.
 2. Restart the service: `opencode service restart`.
-3. Run the unit suite and the `jq` checks below; report what changed. The suite
-   covers the scheduled wakes offline — there is no poll interval to observe.
-   After any config change, restart and verify; never edit global config or
-   touch a remote device unless asked.
+3. Run the unit suites and the `jq` checks below; report what changed. The
+   suites cover the scheduled wakes and fallback policy offline — there is no
+   poll interval to observe. After any config change, restart and verify; never
+   edit global config or touch a remote device unless asked.
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs
+node --test tests/model-allowlist/*.test.mjs tests/model-fallback/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
@@ -152,10 +176,13 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: the four OpenAI aliases at `272000/272000`, the two Go aliases
-forwarding to the top stable family version at `300000` context (`input`
-inherited), worker aliases on one target with `worker-300k` capped at
-`300000`.
+Expected: `opencode plugin list` shows both `model-allowlist / local` and
+`model-fallback / local`; the four OpenAI aliases at `272000/272000`, the two
+Go aliases forwarding to the top stable family version at `300000` context
+(`input` inherited), worker aliases on one target with `worker-300k` capped at
+`300000`; `model-fallback` logs `model-fallback: …` lines on a quota failure
+and `node --test` covers its chain/cooldown policy.
 
 Expected results and example config edits: `references/details.md`; full
-operational detail: `.agents/plugins/model-allowlist/README.md`.
+operational detail: `.agents/plugins/model-allowlist/README.md` and
+`.agents/plugins/model-fallback/README.md`.
