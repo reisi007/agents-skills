@@ -192,10 +192,17 @@ Status commands: `codegraph status | sync | index | explore | upgrade`.
    follow the top stable version of their family in the same provider's
    catalog. All six must be plugin-owned — no fixed `providers.*.models`
    entries in global config, or its late overlay pins their `modelID`. Root
-   `model` and every `agents.<role>.model` stay unchanged. The hidden
+   `model` and every `agents.<role>.model` stay unchanged. The same global
+   `plugins` array also loads `.agents/plugins/model-fallback/` (absolute path,
+   no machine copy), which retries a request whose model hit a quota/budget
+   limit on the next model of a configured chain — same-provider hops are
+   transparent when the resolve hook can route them; cross-provider or
+   unroutable hops switch the session model before the retry. The fallback
+   plugin owns no models: chain entries refer to the existing aliases or
+   catalog models, and root/agent assignments stay unchanged. The hidden
    `repo-plugins` skill (load by exact
-   ID) covers repo-loaded plugin installation and the time-aware `worker` /
-   `worker-300k` aliases. Bootstrap work
+   ID) covers repo-loaded plugin installation, the time-aware `worker` /
+   `worker-300k` aliases and the fallback chains. Bootstrap work
   then loads `project-setup` and `permissions` **by
   exact ID** (both are hidden, §7).
 - **New project:** follow `project-setup` (the `/setup` command; AGENTS.md +
@@ -270,7 +277,7 @@ system (§1) — the repo's own command templates (`update-models`,
 | `update-models` | stale model list, the models refresh/reload command, reviewing or updating the configured models, a model ID about to be written into `opencode.jsonc` (twin + capability gate) |
 | `github-ci-filters` | GitHub Actions `paths`/`paths-ignore` filters; docs-only commits triggering CI; a PR stuck on a pending check (branch-protection trap) |
 | `agent-config` | global OpenCode config: `opencode.jsonc`, MCP servers, `skills` array |
-| `repo-plugins` | installing, configuring, updating and verifying the repo-loaded OpenCode plugins, including the time-aware worker aliases |
+| `repo-plugins` | installing, configuring, updating and verifying the repo-loaded OpenCode plugins, including the time-aware worker aliases and the quota fallback chains |
 
 ## 8. After pull: setup drift check
 
@@ -285,7 +292,7 @@ setup if the source moved under you:
 | `.agents/rules/*` (changed content) | re-inline **only when the duty changed**, in the inline's own short form. Where an inline is a deliberate short form, a wording diff against the source is **not** drift, and re-expanding it to match the source is the mistake this row prevents. `build-verify.md` has no inline copy; `working-rules.md` is pointer-led from the global `AGENTS.md` — read the file when a session touches its topics (§2a; user decision 2026-12-10) |
 | `.agents/skills/*` (new skill) | nothing to wire (the dir is already registered) — but verify the skill resolves in a fresh session |
 | `.agents/commands/*` (new, changed or removed) | re-create the machine copies in `~/.config/opencode/commands/` by copying the file contents; for a **removed** template, delete the orphaned machine file instead. The **agent** does this, the user does not — compare contents, not existence |
-| `.agents/plugins/model-allowlist/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo directory (absolute path, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist`, `/api/model` shows the four plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias and verification procedure |
+| `.agents/plugins/*` (new, changed) | no machine copy: ensure the global `plugins` array points at this repo's plugin directories (absolute paths, per device) and remove any stale copy/direct `.ts` under `~/.config/opencode/plugins/`; then `opencode service restart`; verify `opencode plugin list` shows `model-allowlist` and `model-fallback`, `/api/model` shows the four plugin-owned OpenAI aliases at 272000/272000 and the Go family aliases enabled, with root/agent assignments unchanged; do not re-add those aliases to global config. The hidden `repo-plugins` skill (exact ID) holds the full install, family-alias, worker-alias, quota-fallback and verification procedure |
 | `agent-config/SKILL.md` (§2/§2a/§3) | `skills` paths, the global `AGENTS.md` inline, or MCP wiring may have changed — apply locally |
 | `agent-config/references/snippets.md` §6 | re-apply the `advisor` agent block to the global `opencode.jsonc`; keep the `AGENTS.md` inline duty and the `working-rules.md` source in sync |
 | `.githooks/*`, README setup section | re-run the changed step (hook path, clone URL, install command) — **`.githooks/` no longer exists in this repo** (skills/docs/helper scripts, hook removed 2026-10-08): nothing to re-run, and do not re-create it |
