@@ -20,12 +20,15 @@ plain `reload` can report a stale catalog:
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
-"plugins": ["/absolute/path/to/agents-skills/.agents/plugins/model-allowlist"]
+"plugins": [
+  "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
+  "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+]
 ```
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist / local
+opencode plugin list          # model-allowlist / local and model-fallback / local
 ```
 
 The four versioned files are:
