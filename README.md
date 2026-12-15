@@ -47,6 +47,7 @@ agents-skills/
 │   ├── skills-marker/  ← skills state per project (AGENTS.skills.md): which commit checked, which skills applied
 │   ├── tailscale-serve/     ← expose local dev server to the tailnet via `tailscale serve`
 │   ├── ui-review/           ← Playwright screenshot loop + vision analysis
+│   ├── visual-goldens/      ← hidden: checked-in golden baselines as a CI gate for GUI projects (load by exact ID)
 │   └── web-audit/           ← full live-site audit (SEO, images, performance) → self-contained archive
 ```
 

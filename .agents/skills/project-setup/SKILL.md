@@ -7,7 +7,7 @@ metadata:
 
 # Project Setup — new-project bootstrap runbook
 
-> **Size note:** over the ~150-line target — the overflow is the CodeGraph runbook detail and the icon rules.
+> **Size note:** over the ~150-line target — the overflow is the CodeGraph runbook detail, the icon rules, and the golden-gate decision lines.
 
 Every project gets, at scaffold time:
 
@@ -81,7 +81,11 @@ there (reasoning in its `AGENTS.md`). The icon step is conditional/optional for 
     repo, idempotent). Reference `ratchet-gates` only for additional custom gates in codebases
     that already violate them — NOT the green-field default. No `any` / `@ts-ignore` /
     `eslint-disable`; safe patching (validate every search/replace); zero pre-existing
-    failures; max 3 fix attempts, then hand back to the user.
+    failures; max 3 fix attempts, then hand back to the user. GUI projects
+    decide the golden gate at scaffold time (deterministic harness present?
+    Linux default platform, macOS only mac-specific/mac-trimmed harness),
+    record the decision in `AGENTS.md`, and load hidden `visual-goldens`
+    when adopted.
   - **Docs:** `features/` = permanent SOLL state (architecture, data models, API contracts);
     GitHub Issues = temporary tasks, review notes, session tracking. Every feature needs
     actionable issues incl. test-writing ones; commits reference them (`Closes #N` / `Refs #N`).
@@ -152,6 +156,7 @@ there (reasoning in its `AGENTS.md`). The icon step is conditional/optional for 
 - [ ] (code projects) `core.hooksPath` = `.githooks` (`git config --get core.hooksPath`)
 - [ ] `AGENTS.md` conventions present (language, DoD/tests, gates, docs, E2E tagging)
 - [ ] Gates present: `ratchet check` runs, preset + baseline committed
+- [ ] (GUI projects) golden-gate decision recorded in `AGENTS.md` (deterministic harness? platform + reason); when adopted, baselines committed and gate runs
 - [ ] `AGENTS.skills.md` exists, its `agents-skills-consumed:` matches
       `git -C <skills-repo> rev-parse --short HEAD`, `geprüft am:` is today's date
 - [ ] project icon: existing candidate kept, or assets/app-icon.svg <48KiB square added, or explicitly skipped (no artwork)
