@@ -196,21 +196,22 @@ git worktree list                   # only live trees remain
 
 ## Builder briefs for parallel waves
 
-Every wave brief names, in addition to the normal Step 2 specification:
+Send each fresh builder just its wave. Carry new environment findings into
+later briefs and integration. Coordinate checks sequentially across waves.
 
-- **Its worktree path and base SHA**, and the read-only status of the main
-  checkout and all sibling wave trees (read freely, edit never).
-- **The no-commit rule**: work stays uncommitted in the wave worktree; the
-  report lists changed paths from `git status --porcelain`. The orchestrator
-  commits.
-- **The measured environment pitfalls to reuse** — install quirks, store
-  sharing, the test commands that actually run in a worktree, suites known red
-  for unrelated reasons. Builders record every **new** pitfall in their report;
-  the orchestrator applies it to later briefs and to the integration step, so
-  each wave starts smarter than the previous one.
-- **Fast local checks** to run, with the exact output to quote. The full
-  combined gate is the orchestrator's, at integration — a builder quoting a
-  full-suite run from a wave tree has spent the expensive resource in the
-  place where it proves least.
-- **Stubs and hooks** the wave introduces for cross-wave dependencies, named
-  in the report so integration wires exactly what was promised.
+```
+Wave <name> — edit only <absolute worktree path>, based on <known-good SHA>.
+Main and sibling trees are read-only. Leave changes uncommitted: no staging,
+commit, cherry-pick or push. The orchestrator commits and runs the full gate
+on the integrated result, where cross-wave behaviour can be tested.
+
+Implement: <full Step 2 specification, target paths, acceptance criteria>
+Seams: <agreed stubs and documented hooks; what integration will wire>
+Don't invent another wave's API. Keep install artefacts and incidental
+lockfile churn out of the change.
+Environment: <observed install/store quirks, working test commands, unrelated reds>
+Fast local checks only: <coordinated commands and exact output to quote>
+
+Return: changed paths from git status --porcelain, quoted check results,
+stubs/hooks introduced for integration and every new environment pitfall.
+```

@@ -1,102 +1,101 @@
-# Specialist reviews — triggers, checklists, briefing templates
+# Specialist reviews — Step 4
 
-Open at flow Step 4 when the diff triggers a specialist. The general verifier
-([`verifier-prompt.md`](verifier-prompt.md)) always runs; specialists run
-**beside** it, never instead of it.
+## Trigger table — dispatch on any one signal in `origin/main...HEAD`
 
-## The frame — all specialists
+Keep the general verifier. Add matching areas in parallel; read Dispatch and
+only the matching sections. Small diff, no trigger → general alone. In doubt,
+dispatch: above 5 files / ~80 diff lines or on an architectural theme, include
+plausible matches and name the uncertainty in the brief.
 
-- **One round, several fresh sessions.** Each specialist is a new subagent
-  session, never the change's author, always in the model's highest variant —
-  the same rules as the general verifier. The one exception is UI: it runs on
-  the main agent by design (see the UI section), whose non-OK verdicts still
-  get independent verification. All are dispatched **in parallel** over the
-  same object: `git diff origin/main...HEAD`.
-- **Same contract.** Findings as `file:line` + canonical severity, a verdict
-  line (`<AREA>: APPROVED | CHANGES REQUIRED`), no fixes by the reviewer, and
-  the gates rule unchanged: mechanical gates are trusted when reported green
-  with quoted output and are **not re-run** (the four exceptions in
-  `verifier-prompt.md` apply). An early-stop return (`ARCH: no structural
-  risk`, `a11y: not triggered`, the security briefing's one-line no-trigger
-  return) counts as `APPROVED` for that area; UI per-capture verdicts roll
-  up — any `defect` capture means `CHANGES REQUIRED` for UI. Parallel dispatch applies to the review
-  sessions, which read and judge; gate runs stay sequential (Rule 8) — a
-  specialist that believes a gate must run names it instead of running it
-  beside the others.
-- **Blocking, one merged fix round.** `critical`/`high` from **any** reviewer
-  blocks `APPROVED`. The orchestrator merges all reports into one findings
-  list (dedupe overlaps, keep the area that found it) and works every blocking
-  finding in the one shared redo round (Step 5: fix → amend → re-review the
-  range). Re-review = the general verifier plus each specialist that flagged a
-  blocking finding; UI re-captures only the affected views/states. Conflicting
-  verdicts are never averaged into a pass — reproduce, or get an owner
-  decision.
-- **The `Verify:` footer names every reviewer** with its round, e.g.
-  `Verify: round 1 CHANGES REQUIRED (general 1 high; security 1 critical;
-  architecture APPROVED) — round 2 APPROVED over origin/main...HEAD
-  (general + security re-review); ratchet check green — all gates`.
-- **When in doubt, dispatch.** Above the Step-2 bar (>5 files / ~80 diff
-  lines) or on an architectural theme, run every specialist whose trigger
-  column matches or plausibly touches the change, and name the doubt in the
-  brief. A small diff with no trigger stays with the general verifier alone.
-
-## Trigger table — any one signal dispatches that specialist
-
-The per-section trigger lists below are canonical; this table is their index.
-
-| Specialist | Trigger signals in the diff |
+| Area | Changed surface (include removals and refactors) |
 |---|---|
-| Security | authn/authz, permissions, secrets/env, user-input handling, file upload/serving, dependency/lockfile changes, exposure config (CORS, debug, static serving), crypto/token handling, webhooks/external calls; or a large/architectural change crossing a trust boundary |
-| Architecture | new module/service/boundary, responsibility moved, cross-module or public API/event/schema contract change, data-ownership/schema/migration change, new infrastructure/external dependency, new dependency edge (esp. upward or into internals), new shared/global state, high fan-in component touched, restructuring above the Step-2 bar |
-| Performance | loop over a collection/query/endpoint, new endpoint/list/export/job, cache/memoisation change, payload/row-size growth, hot path (per-request/per-row code, middleware, serializers), sync↔async or fan-out change, new retry/timeout/polling, pool/index change |
-| Accessibility | new/changed interactive elements, forms and validation, focus/keyboard/modal handling, ARIA attributes, icon-only controls, new colour/contrast/state tokens, dynamic content |
-| UI (via `ui-review`) | the diff can change rendered pixels or visible DOM — markup, styles/tokens/themes, shared components, rendered content, interaction states, new views/flows (see the UI section for the no-trigger boundary) |
+| Security | Route/resolver/job/webhook/middleware/agent tool; auth, sessions, cookies, TLS, roles, permissions, secrets, env, crypto, tokens; user input, file handling, external calls, sensitive data, config/exposure (CORS, debug, static serving), manifest/lockfile, dependencies, CI, Dockerfile, IaC; changed or crossed trust boundary, weakened control. |
+| Architecture | New module/service/boundary, infrastructure, external dependency, edge (especially upward or into internals) or shared/global state; moved responsibility; changed cross-module or public API/event/schema contract, data ownership, schema or migration; high fan-in component touched; restructuring above the Step-2 bar. |
+| Performance | Loop over collection/query/endpoint; new endpoint/list/export/job; cache/memoisation, payload/row growth, hot path (per request/row, middleware, serializer), sync↔async, fan-out, pool/index change; new retry/timeout/polling. |
+| Accessibility | Interactive elements (including icon-only controls), forms/validation, focus/keyboard, dialogs/menus/popovers, ARIA/alt, document structure, colour/contrast/themes/states, dynamic content, motion, dragging or small targets. |
+| UI (`ui-review`, main agent) | Possible pixel or visible DOM change in any file: markup, styles/tokens/themes, shared component, rendered content, interaction state, view or flow. Uncertain → capture. |
+
+Skip captures only with a truthful code in the merged report:
+`ui-skip: logic-only` (UI refactor/plumbing without a render-path change),
+`ui-skip: non-rendered` (comments, tests, build config, docs),
+`ui-skip: identical-render` (provably same visible length/layout; length,
+locale or container risk → capture), `ui-skip: unreachable` (name the flag,
+route or state this change doesn't reach). No fit → capture.
+
+## Dispatch
+
+For each code area use a fresh non-author session at the highest variant.
+In the [shared first or redo prompt](verifier-prompt.md), replace `General:`
+through `Specialists triggered:` with this block **and the matching section
+below**, including checklist and traps but not Sources:
+
+```
+Area: <SECURITY | ARCHITECTURE | PERFORMANCE | ACCESSIBILITY> only.
+Trigger: <matching table row>. Why here: <changed path/behaviour or doubt>.
+First run only: if the trigger is absent, use the area's stop reply.
+On redo, even if the trigger disappeared, ignore all stop instructions
+and report each prior finding with evidence before giving a verdict.
+```
+
+First-run stop replies count as `APPROVED`. Only reviews run in parallel: specialists
+name any needed gate under the four exceptions; runs stay sequential (Rule 8).
+UI runs on the main agent alongside them, with independent checks of non-OKs.
+
+Merge reports once: deduplicate, keep area attribution. Any `critical`/`high`
+blocks `APPROVED`; reproduce conflicting verdicts or get an owner decision,
+never average them into a pass. Fix all blockers together (Step 5: fix → amend
+→ re-review the range). Repeat general plus only the specialists that flagged
+blockers; UI re-captures affected cases only. Name every reviewer by round:
+
+```
+Verify: round 1 CHANGES REQUIRED (general 1 high; security 1 critical;
+architecture APPROVED) — round 2 APPROVED over origin/main...HEAD
+(general + security re-review); ratchet check green — all gates
+```
 
 ## Security — via the `security-review` skill
 
-Dispatch a fresh subagent that loads the hidden `security-review` skill **by
-exact ID** and follows its diff-scoped mode (its Invocation section): it
-enumerates the surfaces the range creates/modifies/exposes, names that
-population, proves every finding with a reproducing command, and passes the
-false-positive gate. A full-repo enumeration runs only when the range
-adds/exposes a new surface class or is a large architectural change. The
-`security-review` skill governs method; this section is its diff-scoped
-condensation — on conflict the skill wins.
+Load hidden `security-review` by exact ID. Use Invocation → diff-scoped;
+that skill governs method on conflict. Include authn/authz and sessions;
+public endpoints, integrations/outbound fetches, CORS/IAM widening, debug
+and static serving; user/webhook/file/env data reaching a sink (query, shell,
+template, HTML, redirect, path, deserializer, mass assignment); uploads,
+downloads, serving, archives; cookies/TLS, manifests; sensitive data newly
+returned/logged/cached/sent/persisted. Check trust boundaries even in large
+architectural changes. Scan removals for weakened validation, rate limits,
+audit logs, CSRF or authorization. No trigger and no weakened control → say
+so in one line and stop.
 
-**Triggers (any one):** new/changed route, resolver, job, webhook, middleware
-or agent tool; authn/session/token or roles/permissions edit; trust-boundary
-change (new public endpoint, external integration, outbound fetch, CORS/IAM
-widening, debug exposure); user/webhook/file/env data reaching a sink (query,
-shell, template, HTML, redirect, path, deserializer, mass assignment);
-upload/download/serving/archive handling; secrets/config/cookie/TLS changes;
-crypto/token handling; manifest/lockfile, CI, Dockerfile or IaC changes;
-sensitive data newly returned/logged/cached/sent/persisted; or a control
-(validation, rate-limit, audit log, CSRF, authorization) removed or weakened —
-even inside a "refactor" diff.
+Enumerate and name the population created, modified or exposed by the range.
+Enumerate the whole repo only for a new/newly exposed surface class or a large
+architectural change. Prove each finding with a reproducing command and its
+output; never print secrets. On protocol/parser/concurrency changes check
+the quoted tear evidence under the shared gate rules.
 
-**Check (diff-scoped; trace source → sink, one hop into callers/callees):**
-server-side per-object/per-function authorization ≠ authentication, deny by
-default, fail closed; IDOR/BOLA — owner/tenant comes from session or token,
-never from request data, and the lookup is scoped (incl. writes/deletes, jobs
-and webhooks re-checking ownership); mass assignment of `owner`/`tenant`/
-`role`-like fields; injection per stack (parameterized queries, argv-array
-shell, output encoding, allowlisted redirects); SSRF (scheme+host allowlist,
-private/metadata IPs blocked on the resolved address, redirects re-validated)
-and path traversal (canonicalize + confine); no unsafe deserialization on
-untrusted data; uploads validated by content with a size cap and
-generated names, private storage never listed or served unauthenticated;
-no hardcoded/fallback secrets anywhere in the range (incl. tests/CI) and
-never print one — a committed live secret is **rotated**, not merely deleted;
-secrets/PII/tokens never in logs, errors, URLs or analytics; generic client
-errors; exposure config (no credentialed `*` CORS, no prod debug tools, cookie
-flags intact, TLS verification on); crypto from vetted libraries only (AEAD,
-slow salted password hash, CSPRNG tokens, constant-time compares, no
-MD5/SHA1/ECB/custom crypto); webhooks verified by HMAC over the **raw body**,
-constant-time, **before** parsing or side effects, with replay/idempotency;
-dependencies introduced by the change judged necessary, correctly named,
-pinned/lockfile-consistent, CVE reachability from the changed path. A
-high-risk change should carry a negative test (unauthorized/other-tenant
-caller refused) — its absence on a privileged path is itself a finding.
+**Trace each changed source → sink, one hop into callers/callees:**
+
+- Server-side per-object/per-function authorization ≠ authentication. Deny by
+  default, fail closed. IDOR/BOLA: owner/tenant from session or token, never
+  request data; scoped lookup including writes/deletes; jobs and webhooks
+  re-check ownership. Check mass assignment of `owner`/`tenant`/`role`-like fields.
+- Injection per stack: parameterized queries, argv-array shell, output encoding,
+  allowlisted redirects. SSRF: allowlist scheme+host, block private/metadata IPs
+  on the resolved address, revalidate redirects. Canonicalize and confine paths;
+  no unsafe deserialization of untrusted data.
+- Validate uploads by content, cap size, generate names. Never list or serve
+  private storage unauthenticated.
+- No hardcoded/fallback secrets (even tests/CI); **rotate** committed live
+  secrets, don't just delete. No secrets/PII/tokens in logs, errors, URLs or
+  analytics. Generic client errors. No credentialed `*` CORS or prod debug
+  tools; cookie flags intact, TLS verification on.
+- Vetted crypto libraries only: AEAD, slow salted password hash, CSPRNG tokens,
+  constant-time compares; no MD5/SHA1/ECB/custom crypto. Verify webhook HMAC
+  over the **raw body**, constant-time, **before** parsing or side effects;
+  check replay/idempotency.
+- New dependencies: necessary, correctly named, pinned/lockfile-consistent;
+  check CVE reachability from the changed path.
+- High-risk changes should test rejection of unauthorized/other-tenant callers.
+  Missing negative test on a privileged path = finding.
 
 **Severity = reach × impact** (the skill's method): unauthenticated →
 authenticated low-privilege → admin-only; RCE/auth bypass/cross-tenant bulk
@@ -110,23 +109,6 @@ are UX-only beside a server check, fake test secrets, unreachable dependency
 CVEs, UUID-plus-scoped-lookup (flag only the missing scope). Retract
 unsupported findings openly.
 
-Briefing addition:
-
-```
-You are the SECURITY verifier (fresh context, never the author). Fix nothing.
-Load skill `security-review` by exact ID; scope it to changed/new surfaces in
-the range only — this is a diff review, not a whole-repo audit.
-Project: <path>  Task: <what>  nach-verify: <true|false + prior findings>
-Range: git diff origin/main...HEAD  (list commits seen; redo = whole range)
-Gates reported: <command — result with quoted output; trust, don't re-run>
-Trigger check first (see triggers above); if none and no control weakened,
-say so in one line — still scan removals. Trace each changed source→sink.
-False-positive gate before reporting; never print a secret. Severity =
-reach × impact. Every finding: file:line + severity + evidence (line/command).
-Deliver: SECURITY: APPROVED | CHANGES REQUIRED, complete findings list; on
-redo, one fixed/open status per prior finding with evidence.
-```
-
 Sources: OWASP Secure Code Review Cheat Sheet —
 https://cheatsheetseries.owasp.org/cheatsheets/Secure_Code_Review_Cheat_Sheet.html ·
 OWASP Authorization / IDOR / Webhook cheat sheets —
@@ -136,25 +118,27 @@ https://cheatsheetseries.owasp.org/cheatsheets/Webhook_Security_Cheat_Sheet.html
 
 ## Architecture
 
-Checklists distilled from current architecture-review practice (sources at the
-end of this section). The general verifier already judged commission-fit and
-minimality — this pass judges structure only.
+First run without a trigger → return exactly `ARCH: no structural risk` and stop. Judge only
+the structural delta; leave commission-fit and minimality to general. For each
+finding cite the edge or quote the violated rule, count affected dependents
+where relevant and suggest a one-line fix.
 
-**Check:** mini-graph first (touched components and every new dependency
-edge; then read what the repo's ADRs/`AGENTS.md` say about those components —
-the sentence the diff just made false is usually in a file it does not touch);
-edge direction and cycles (incl. near-cycles); public surface vs reaching into
-internals; coupling/cohesion delta with the dependent count of any changed
-contract stated; contract compatibility incl. *semantic* breaks (requiredness,
-nullability, enums, error shape, defaults, ordering, auth scope) — breaking
-changes need versioning/deprecation or expand→migrate→contract, never a silent
-in-place edit; data ownership (one writer per datum, reversible migration
-phases, code rollback must not strand data in the new shape); hidden shared
-state/second source of truth; dependency direction and infra lock-in;
-abstraction fit (premature or leaky abstraction, duplicated invariant left
-inconsistent); blast radius and rollback of the commit alone; fitness
-functions (ArchUnit/import-linter/etc.) violated, bypassed, or missing for a
-new boundary; docs/ADR truth.
+**Check:**
+
+- Map touched components and every new dependency edge first. Read their
+  ADRs/`AGENTS.md` even outside the diff: which documented claim is now false?
+- Check edge direction, cycles and near-cycles, public surface vs internals,
+  infrastructure lock-in and coupling/cohesion delta. Count dependents of each
+  changed contract.
+- Check semantic breaks: requiredness, nullability, enums, error shape, defaults,
+  ordering, auth scope. Require versioning/deprecation or expand→migrate→contract
+  for breaking changes, never silent in-place edits.
+- One writer per datum, no hidden shared state or second source of truth.
+  Migration phases reversible; code rollback must not strand new-shape data.
+- Look for premature/leaky abstractions and inconsistent duplicated invariants.
+  Check blast radius and rollback of the commit alone, docs/ADR accuracy and
+  fitness functions (ArchUnit/import-linter/etc.) violated, bypassed or missing
+  for a new boundary.
 
 **Severity:** `critical` — incompatible public/persisted contract shipped in
 place, irreversible migration, cycle/layer inversion in a core component;
@@ -171,21 +155,6 @@ missing/stale ADR (`medium`), never re-litigated as `critical`; in-diff-only
 consumers already migrated = no break; two similar blocks can be cheaper than
 the wrong abstraction.
 
-Briefing addition:
-
-```
-You are the ARCHITECTURE specialist verifier. Review ONLY the structural
-delta of the range, reading touched components' docs/ADRs outside the diff.
-If no trigger signal fires, return exactly "ARCH: no structural risk" and stop.
-Otherwise check: edge direction & cycles, public surface vs internals,
-coupling delta (count dependents), contract compatibility incl. semantic
-breaks, data ownership & migration reversibility, hidden shared state,
-dependency direction & lock-in, abstraction fit, blast radius & rollback,
-fitness-function and ADR/doc truth. Every finding: file:line, severity, the
-edge or quoted rule it violates, dependent count where relevant, one-line fix.
-End: ARCHITECTURE: APPROVED | CHANGES REQUIRED, plus the finding list.
-```
-
 Sources: Striff, architecture review checklist for PRs —
 https://striff.io/blog/architecture-review-checklist · Continuous Architecture,
 fitness functions — https://www.continuous-architecture.org/practices/fitness-functions ·
@@ -195,25 +164,29 @@ SemVer 2.0.0 — https://semver.org/
 
 ## Performance / resilience
 
-Judge complexity and cost **from the diff**; do not demand benchmarks, do not
-re-run gates. Every finding names its measured frame — `X queries/row × N
-rows/request × requests/day`, `bytes/row × rows/day` — **no frame, no severity
-above `medium`**.
+No trigger → reply `PERFORMANCE: APPROVED (no trigger)` and stop. Judge
+complexity and cost **from the diff**; don't demand benchmarks or re-run gates.
+For each finding cite the diff lines, show `unit × scale = impact/request or
+day` (e.g. queries/row × rows/request × requests/day, bytes/row × rows/day)
+and suggest one minimal fix. No measured frame → at most `medium`.
 
-**Check:** N+1 and per-row work (query/call/lazy-load inside a loop, linear
-scan where a map/key lookup belongs); unbounded fetch (list/export without
-limit/pagination/cursor, whole-table load, missing stable order); redundant
-per-request/per-row recomputation; blocking sync I/O or locks held across an
-await, unbounded fan-out/queue without backpressure; cache changes (key omits
-a varying input — tenant/viewer/locale/flags; no staleness window or
-write-invalidation; hot-key expiry without single-flight/stale-while-revalidate
-→ stampede; unbounded in-process cache); timeouts (new remote call without
-one, timeout ≫ downstream p99, deadline not propagated to nested calls);
-retries (unbounded/immediate, no capped exponential backoff + jitter, several
-retrying layers multiplying attempts, retrying non-idempotent or permanent
-errors, no retry budget); storage/cost growth stated as math (incl. index
-write tax and pool size vs the DB connection ceiling); new dependency weight
-on the touched path.
+**Check:**
+
+- N+1 queries/calls/lazy loads in loops, linear scans instead of map/key
+  lookups, redundant per-request/row work. Unbounded lists/exports without
+  limit/pagination/cursor, whole-table loads, missing stable order.
+- Blocking sync I/O, locks held across await, unbounded fan-out/queues
+  without backpressure.
+- Cache keys missing varying inputs (tenant/viewer/locale/flags), no staleness
+  window or write-invalidation, hot-key expiry without single-flight or
+  stale-while-revalidate (stampede), unbounded in-process cache.
+- New remote calls without timeout, timeout ≫ downstream p99, deadlines not
+  propagated to nested calls.
+- Immediate/unbounded retries, missing capped exponential backoff + jitter or
+  retry budget, layers multiplying attempts, non-idempotent retries or
+  retrying permanent errors.
+- Quantify storage/cost growth, including index write tax and pool size vs DB
+  connection ceiling. Check new dependency weight on the touched path.
 
 **Severity:** `critical`/`high` only when scale × frequency makes it real —
 unbounded growth on a hot or user-controlled path, retry/stampede
@@ -223,21 +196,6 @@ data (state the bound; an "N+1" over 3 rows is not a finding); micro-complexity
 without a frame (downgrade to `info`); a cache/index added "just in case"
 with no measured bottleneck is itself a finding (staleness/write tax).
 
-Briefing addition:
-
-```
-You are the PERFORMANCE specialist verifier. Trigger check first: if no
-performance trigger signal fires, reply "PERFORMANCE: APPROVED (no trigger)"
-and stop. Otherwise review ONLY the range; judge cost from the diff, do not
-re-run gates or demand benchmarks. Every finding:
-[severity] file:line — problem. Cost: <unit> × <scale> = <per-request/day
-impact>. Evidence: <the diff lines>. Fix: <single minimal change>. Check
-N+1/per-row work, unbounded queries, blocking/unbounded async work, cache
-key+invalidation+stampede, timeouts/deadlines, retries, storage/cost growth.
-critical/high only when scale × frequency is real; name the scale or drop it.
-End: PERFORMANCE: APPROVED | CHANGES REQUIRED, plus the finding list.
-```
-
 Sources: AWS Builders' Library, timeouts/retries/backoff —
 https://aws.amazon.com/builders-library/timeouts-retries-and-backoff-with-jitter/ ·
 Google SRE Book ch. 21–22 (overload, cascading failures) —
@@ -246,40 +204,43 @@ https://sre.google/sre-book/addressing-cascading-failures/
 
 ## Accessibility — code-level
 
-Judges **code semantics in the diff**, not pixels (that is the UI section).
-**Triggers:** interactive elements or custom widgets (`role=button/link/tab…`,
-click handlers on non-interactive elements), icon-only controls, forms and
-validation, focus/`tabindex`/skip-link handling, dialogs/menus/popovers, any
-`aria-*` or `alt` change, heading/landmark/list/table restructure, colour
-tokens/themes/disabled/hover/focus states, dynamic content (toasts, live
-regions, spinners), animation/carousels/drag gestures, small pointer targets.
+Judge **changed code semantics only**, not untouched code or pixels (`ui-review`
+owns screenshots). Include interactive elements and custom widgets
+(`role=button/link/tab…`, click handlers on non-interactive elements), icon-only
+controls, `tabindex`/skip links, any `aria-*` or `alt` change, heading/landmark/
+list/table restructure, colour tokens and disabled/hover/focus states, toasts,
+live regions, spinners, animation and carousels. No trigger → reply
+`a11y: not triggered` and stop. For each finding give the WCAG number,
+one-line defect and concrete fix.
 
-**Check (WCAG 2.2 A/AA mapped where it counts):** native semantics over ARIA —
-a role is a promise of keyboard behaviour and states, a fake control without
-them blocks [2.1.1, 4.1.2]; every control has an accessible name (≈ visible
-text for icon-only; `placeholder`/`title` alone is not a label) [1.1.1,
-2.4.4, 2.5.3]; labels associated programmatically, hints/errors via
-`aria-describedby`, `autocomplete` on personal-data fields [1.3.1, 3.3.2];
-keyboard operable end-to-end, no trap except intentional modal confinement
-with Escape exit [2.1.1, 2.1.2]; focus visible, distinct and never obscured —
-no bare `outline:none` [2.4.7, 2.4.11]; DOM order = reading order, no
-`tabindex>0` [2.4.3]; dialog open moves focus inside, close/route change
-restores it (never dumps to `<body>`) [2.4.3]; errors identified in text (not
-colour alone), associated, `aria-invalid`, focus to summary or first invalid
-field [3.3.1, 3.3.3, 1.4.1]; status/result updates in a **pre-existing**
-polite live region, assertive only for urgent interruptions [4.1.3]; new
-colour tokens: text ≥4.5:1 (≥3:1 large), UI/focus indicators ≥3:1, state never
-by colour alone [1.4.3, 1.4.11]; informative images labelled, decorative
-correctly `alt=""`/`aria-hidden` [1.1.1]; disabled pattern deliberate (native
-`disabled` **or** `aria-disabled` with focus retained — never opacity-faked
-while still clickable); target size ≥24×24 CSS px [2.5.8], single-pointer
-alternative to dragging [2.5.7]; non-essential motion respects
-`prefers-reduced-motion`.
+**Check (WCAG 2.2 A/AA):**
+
+- Prefer native semantics. Custom controls missing their role's keyboard
+  behaviour or states block [2.1.1, 4.1.2]. Every control needs an accessible
+  name (≈ visible text for icon-only); `placeholder`/`title` alone is not
+  a label [1.1.1, 2.4.4, 2.5.3].
+- Associate labels programmatically, hints/errors via `aria-describedby`;
+  use `autocomplete` for personal data [1.3.1, 3.3.2]. Identify errors in text,
+  not colour alone; associate them, set `aria-invalid`, focus summary or first
+  invalid field [3.3.1, 3.3.3, 1.4.1].
+- Keyboard path end-to-end, no trap except intentional modal confinement with
+  Escape exit [2.1.1, 2.1.2]. Visible, distinct, unobscured focus; no bare
+  `outline:none` [2.4.7, 2.4.11]. DOM order = reading order, no `tabindex>0` [2.4.3].
+  Dialog open moves focus inside; close/route change restores it, never to
+  `<body>` [2.4.3].
+- Status/results in a **pre-existing** polite live region; assertive only for
+  urgent interruptions [4.1.3]. Label informative images; decorative ones
+  use `alt=""`/`aria-hidden` [1.1.1].
+- New colour tokens: text ≥4.5:1 (≥3:1 large), UI/focus indicators ≥3:1;
+  never signal state by colour alone [1.4.3, 1.4.11]. Native `disabled` or
+  `aria-disabled` retaining focus, never opacity alone while still clickable.
+- Targets ≥24×24 CSS px [2.5.8], single-pointer alternative to dragging [2.5.7].
+  Non-essential motion respects `prefers-reduced-motion`.
 
 **Severity:** `critical` = a keyboard/screen-reader user cannot complete the
 task (no name, no keyboard path, focus lost/trapped, modal without exit);
 `high` = A/AA failure with a workaround; `medium`/`low` = AAA/best-practice
-deviations and hygiene nits. Cosmetic deviations never block. **Traps:**
+deviations and hygiene nits. Cosmetic deviations never block. **Don't flag:**
 decorative icons correctly `aria-hidden` beside visible text; `alt=""` on
 decorative images; intentional `tabindex=-1` (programmatic focus, roving
 widgets) and `aria-hidden` inert modal backgrounds without focusables;
@@ -288,21 +249,6 @@ redundant is a nit, a *wrong* role overriding native semantics blocks);
 disabled controls are exempt from text-contrast minimums; native
 `<dialog>/<details>/<progress>` need no ARIA replication.
 
-Briefing addition:
-
-```
-You are the ACCESSIBILITY (a11y) code reviewer for ONE change, fresh context.
-Scope: git diff origin/main...HEAD only; judge CODE semantics, not pixels
-(a separate ui-review pass owns screenshots). Ignore untouched code.
-Trigger check first: if the diff touches none of the a11y triggers, reply
-"a11y: not triggered" and stop. Otherwise check the list above, mapped to
-WCAG numbers. Do NOT flag: decorative aria-hidden icons, intentional
-tabindex=-1, redundant-but-harmless implicit roles, disabled-control contrast.
-Output per finding: file:line | severity | WCAG x.x.x | one-line defect |
-concrete fix. critical/high block approval.
-End: ACCESSIBILITY: APPROVED | CHANGES REQUIRED, plus the finding list.
-```
-
 Sources: WCAG 2.2 — https://www.w3.org/TR/WCAG22/ · WAI-ARIA APG, "no ARIA
 is better than bad ARIA" — https://www.w3.org/WAI/ARIA/apg/practices/read-me-first/ ·
 APG dialog pattern — https://www.w3.org/WAI/ARIA/apg/patterns/dialog-modal/ ·
@@ -310,47 +256,30 @@ axe-core rule descriptions — https://github.com/dequelabs/axe-core/blob/develo
 
 ## UI — via the `ui-review` skill (main agent, not a subagent)
 
-Trigger when the diff **can change rendered pixels or visible DOM**,
-regardless of file type: markup/structure, styles/tokens/themes/breakpoints,
-shared components (check every consumer, not only the edited screen), rendered
-content (copy/i18n length, formatting, media, empty/error/loading states),
-interaction states, new views/flows. Uncertain render effect → trigger;
-capture is cheap, a missed layout break is not.
-
-No capture only with a named skip reason in the merged report:
-`ui-skip: logic-only` (refactor/plumbing inside UI files, no render-path
-change), `ui-skip: non-rendered` (comments, tests, build config, docs),
-`ui-skip: identical-render` (provably same visible length/layout; differing
-length, locale or container risk → trigger instead), `ui-skip: unreachable`
-(behind a flag/route/state this change does not reach — name the gate). If no
-code can be stated truthfully, it is a trigger.
-
-The main agent runs the `ui-review` skill while the code specialists review.
-Handoff brief:
+Run `ui-review` on the main agent (capture and vision, no vision subagent).
+Include structure, breakpoints, copy/i18n length, formatting, media and
+**every consumer** of shared components, not just the edited screen.
 
 ```
-ui-review handoff — commit: <sha>  intent: <what should look different>
-Views/routes: <…>  Flows touched: <…>
+ui-review — commit: <sha>  intent: <what should look different or stay the same>
+Views/routes and flows: <including shared consumers>  Out of scope: <…>
 States: default | hover/focus | loading | empty | error | disabled | long-data/long-locale
 Viewports: <supported widths incl. narrowest>  Theme/density/locale: <…>
-Data/fixture: <seed/auth/deterministic content; masked dynamic bits: <…>>
-Compare against: <design/spec/tokens | baseline screenshots>  Out of scope: <…>
+Fixture: <seed/auth/deterministic content>  Mask: <dynamic bits>
+Baseline: <design/spec/tokens | screenshots>
 Focus questions: <layout/token drift? states? overflow? flow clarity?>
-Return: findings table + verdict per capture; critical/high block approval.
+Return the ui-review findings table. Mark every requested capture OK, defect
+or unverified; never omit one. Cite view × state × viewport, expected vs
+found and screenshot path per defect.
 ```
 
-Return contract: the findings table of `ui-review` (`references/findings-report.md`
-there — cite it, do not restate it), carrying per defect the view × state ×
-viewport, expected vs found, and screenshot path. Per-capture verdict OK /
-defect / unverified (never silently omit a requested capture); non-OK
-verdicts independently verified at full resolution before they enter the fix
-round (a downscaled full-page thumbnail is a false OK); after fixes,
-re-capture **only** the affected views/states/viewports (plus consumers of a
-changed shared component/token) and diff old vs new. Build-verify additions
-on top of that contract: the roll-up (any `defect` capture = UI
-`CHANGES REQUIRED`, see the frame) and the severity policy — canonical
-`critical`/`high` block approval like code findings; `medium` is fixed in
-this round unless explicitly deferred; `low`/`info` are notes only.
+Cite the [ui-review report contract](../../ui-review/references/findings-report.md),
+don't restate it. Independently verify non-OKs at full resolution before the
+fix round (downscaled full-page thumbnails can hide defects). Any `defect`
+means UI `CHANGES REQUIRED`. Canonical `critical`/`high` block approval;
+fix `medium` this round unless explicitly deferred; `low`/`info` are notes.
+After fixes re-capture only affected views/states/viewports and consumers of
+changed shared components/tokens. Diff old vs new.
 
 Sources: NN/g severity ratings — https://www.nngroup.com/articles/how-to-rate-the-severity-of-usability-problems ·
 Percy visual regression guide — https://percy.io/blog/visual--regression-testing ·

@@ -143,7 +143,7 @@ gibt" — im Zweifel gewinnt **ja** mit offener Position, nicht **nein**.
 6. **Marker fortschreiben**: `agents-skills-consumed` auf `git -C <skills-repo> rev-parse --short
    HEAD`, `geprüft am` auf heute, Abschnitte ersetzen — und **alle bestehenden Anker
    re-verifizieren**: der Marker akkumuliert, und Akkumulation verrottet.
-7. **Reload** bei Regeln/Skills: `touch ~/.config/opencode/opencode.jsonc` (→ `agent-config` §2a).
+7. **Reload** after rule/skill changes: `touch ~/.config/opencode/opencode.jsonc` (→ `agent-config` §8).
 
 Was dieselbe Session noch tun muss, damit **diese Maschine** wieder stimmt, steht in
 `agent-config` §8 — Konfiguration ist Sache der Maschine, `skills-marker` der Projekte.

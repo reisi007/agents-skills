@@ -2,10 +2,8 @@
 
 **Personal agent skills (OpenCode & co.) — portable via the Agent Skills spec.**
 
-Central, versioned repo for all **own** skills. No skill lives in a
-single project anymore — this is the single source. Registered via the global
-`skills` array in `~/.config/opencode/opencode.jsonc` → available in **every**
-project.
+Central source for our portable skills, registered across projects via
+`skills` in `~/.config/opencode/opencode.jsonc`. Project-specific skills stay local.
 
 ## Structure
 
@@ -22,7 +20,8 @@ agents-skills/
 ├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
 │   ├── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and time-aware worker aliases; README
 │   └── model-fallback/      ← quota/budget fallback chains (transparent when routable, session switch otherwise); README
-├── .agents/gates/           ← canonical agent-rule gates: `count.sh` + `ratchet.fragment.jsonc` for every project
+├── scripts/                 ← skill and plugin budget counters
+├── tests/                   ← per-skill and plugin tests
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration
 │   ├── build-verify/        ← push flow in detail: range review, amend, commit schema, triggered specialist reviews (security/architecture/performance/a11y/UI)
@@ -54,14 +53,19 @@ agents-skills/
 Rules reach a session through `AGENTS.md` inlining — the global config carries
 no `instructions` key.
 
-Hidden skills (`opencode/autoinvoke: false`, e.g. `agent-config`,
-`project-setup`, `repo-plugins`) are not advertised in a session's
-system prompt — load them by exact ID.
+[OpenCode V2](https://opencode.ai/docs/skills/) advertises only the ID, name
+and description of visible skills, not their bodies. Hidden skills
+(`metadata.opencode/autoinvoke: false`, e.g. `agent-config`) still load by
+exact ID. A call adds the body without frontmatter, the base path and a sample
+of file **names**, not their contents. Keep triggers in descriptions and
+explicit read instructions at each branch that needs a reference. Measure
+startup text separately from the body and references used on a given path.
 
 ## CI — the skill budget (ratchet)
 
 Ratchet enforces three ceilings on advertised skills: count (2), total delivered
-description characters (688), and longest description (403). The same binary
+description characters (330), and longest description (214). These are
+proxies, not token counts; they exclude names, IDs, markup and bodies. The same binary
 runs the canonical agent rules in every project (`project-gates`). Hidden skills
 (`opencode/autoinvoke: false`) are excluded. Install the binary from the
 ratchet-cli releases, run `ratchet check` locally and `ratchet report

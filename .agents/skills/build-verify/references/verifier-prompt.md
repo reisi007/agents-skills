@@ -1,112 +1,80 @@
-# Verifier prompt — contract and templates
+# Verifier prompt — Step 4
 
-Open when briefing the verifier (flow Step 4: the review of the unpushed range).
+Dispatch a fresh non-author at the model's highest variant. Run [triggered
+specialists](specialist-reviews.md) alongside the general verifier, never
+instead. Use the same range and contract. Send the filled block, not the
+conversation or just an issue number. On redo substitute the round block below.
 
-## The contract
-
-- The verifier is **never the implementer of the same task** — its fresh context
-  is the whole point of the loop.
-- It fixes nothing. It checks, measures, and reports findings.
-- It never destroys uncommitted work: `git checkout`, `git restore`, and
-  `git reset --hard` on paths with uncommitted changes are forbidden. Admissible
-  only: the state was committed beforehand, work on a copy, or a deliberately
-  documented `git stash` with `stash pop` at the end. A violation is reported
-  immediately and completely — including which statement can no longer be made
-  afterwards.
-- **It reviews the whole unpushed range, not the last commit.** The object is
-  `git diff origin/main...HEAD` plus `git log --oneline origin/main..HEAD`: a
-  single commit's diff cannot show that a later round undid an earlier fix, and
-  the series is what gets pushed.
-- **It checks the substance, not the gates.** The verifier reviews the range
-  against the commission, the architecture/security posture, the storage/cost
-  math, and the blast radius; a gate the implementer reported green **with
-  quoted output** is trusted and **not re-run** (see "Gates" below).
-- Findings as `file:line` plus a severity — the levels and their meanings come
-  from the canonical vocabulary (`ratchet-gates`, `references/vocabulary.md`).
-  `critical`/`high` block `APPROVED` and become their own fix tasks. A verdict
-  without a complete findings report is not accepted.
-- **Triggered specialists run beside it, not instead of it** — when Step 4
-  triggers them (trigger table: [`specialist-reviews.md`](specialist-reviews.md)),
-  each specialist gets this same contract over the same range with its own
-  checklist, dispatched in parallel; all findings merge into the one Step-5
-  fix round. The sessions run together, gate re-runs (below) stay sequential —
-  no two reviewers run the same gate.
-- Every run is explicitly flagged. Without a reference to the previous round, a
-  redo run cannot tell whether a finding was fixed or merely moved — so on
-  `nach-verify: true` the verifier reports per prior-round finding: `fixed` or
-  `open`, with the evidence for each, plus a check that no fix merely moved the
-  finding. A finding that was not in the previous round is **new since the
-  last round** — it is reported like any other finding, with the status `open`.
-
-## Gates — the verifier's default is not to run them
-
-The mechanical gates are not the verifier's job: a second run only reproduces
-what was already reproduced. Its value lies in what a gate **cannot** check —
-does the diff fulfil the commission, do the invariants hold, does the
-storage/cost math, how far does the blast radius reach.
-
-- **Green with quoted output is trusted.** Reported that way, the gates are not
-  re-run: they are deterministic, and where the repo has CI, CI runs them on the
-  **pushed** artefact — a more independent system than a verifier subagent, on
-  what actually persists.
-
-Four cases where a second run — narrowed where that suffices — has real value:
-
-1. **No CI for this repo or artefact** (or the change is never pushed): then no
-   independent gate run exists.
-2. **The change touches the gates themselves** — tests, `conftest`, lint/format
-   config: a "green" report is then circular (whoever edits the tests reports
-   that the tests pass).
-3. **The report does not cover the changed surface** — e.g. only the touched
-   test files ran while the change sits in shared code: then at least the
-   relevant subset.
-4. **No output quoted**: that is a claim, not evidence — the verifier demands
-   the output instead of standing in for it.
-
-Tear verify (skill Step 2) is a mechanical gate like the others: a triggered
-tear run quoted with repo-local command, counts and seed — and a replay
-token on failure — is trusted and not re-run. The four exceptions apply
-unchanged; in particular a protocol/concurrency diff whose report does not
-cover the changed surface (exception 3) may justify one narrow replay of the
-quoted token or suite, and a tear claim without output or seed falls under
-exception 4. The same holds for every reviewer, specialists included: on a
-triggered security review of a protocol/parser/concurrency surface, the
-security reviewer checks the quoted tear run under this rule — trusted when
-quoted, replayed narrowly only under the exceptions — instead of restating
-or ignoring it.
-
-## Template — first run (`nach-verify: false`)
+## First run — shared prompt
 
 ```
-Project: <path>   Task: <what>
+Review only; check, measure and report, never fix. Project: <absolute path>
+BASE=<origin/main SHA>
+TIP=<HEAD SHA>
+Commission: <requested outcome and acceptance criteria>
+Scope: <what may change; what must still work; explicit exclusions>
 nach-verify: false
-Range: git diff origin/main...HEAD  (list the commits you saw)
-Gates reported: <command — result, with the quoted output; tear verify:
-  <quoted run, or `tear: n/a (no trigger)`>>
+
+Review the whole committed, unpushed series, not the working tree or last commit:
+  git log --oneline "$BASE..$TIP"
+  git diff "$BASE...$TIP"
+Use these SHAs for every reviewer. Read committed files with git show "${TIP}:<path>".
+
+General: Compare the range with the commission. What's missing or out of scope?
+Does each change belong here? Is this the smallest complete solution?
+Check invariants, architecture, security, storage/cost math and blast radius.
 Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
 
-Check: the range against the commission — completeness, smallest change, does it
-belong here; the gates only under one of the four exceptions above.
-Deliver: verdict APPROVED | CHANGES REQUIRED, findings with file:line + severity.
-Assert nothing you cannot evidence.
+Within scope, trace changed behaviour to affected consumers. Look for regressions
+the tests or a single commit's diff could miss: deleted protections, untested
+failure paths, later edits undoing earlier fixes. Check what tests actually assert.
+
+Gate evidence: <command, state/scope, result and quoted output per gate>
+<tear: n/a (no trigger) | tear verify: repo-local command, quoted output,
+ counts, seed and, on failure, replay token>
+Don't re-run quoted green gates, tear included. Four exceptions (narrow if possible):
+1. No independent CI for this repo/artefact, or the change will never be pushed.
+2. The range edits the gate itself (tests, conftest, lint/format config):
+   reported green is circular.
+3. Coverage misses changed code (e.g. only touched tests ran for a shared
+   change): cover at least the relevant subset; for protocol/concurrency
+   changes this may mean one narrow replay of the quoted tear token or suite.
+4. No quoted output or missing tear seed: request the evidence, don't run in its place.
+Gates stay sequential, never duplicated. Specialists name a needed run instead
+of running it alongside others.
+
+Protect uncommitted work: no git checkout, git restore or git reset --hard
+on dirty paths. Only use previously committed state, a copy, or a deliberately
+documented git stash with stash pop at the end. Report any violation immediately
+and in full, including what can no longer be claimed.
+
+Report commits seen, scope checked, supporting evidence and gaps. List ALL findings
+(or explicitly none): file:line | severity | expected vs actual and impact |
+evidence (e.g. failing path, diff lines or command output). No unsupported claims.
+Severity (ratchet-gates): critical = security boundary broken, data loss or core
+path blocked for all; high = boundary weakened or core path degraded; medium =
+defect with workaround; low = nit/improvement; info = observation.
+End with APPROVED | CHANGES REQUIRED (specialists prefix with AREA:).
+Open critical/high block approval.
 ```
 
-## Template — redo run (`nach-verify: true`)
+## Redo — replace `nach-verify: false` in that prompt
+
+Refresh the brief's HEAD SHA, gate evidence and reviewers. Don't send just the fix diff.
 
 ```
-Project: <path>   Task: <what>
 nach-verify: true
-Previous round: <last verdict + finding list>
-Range: git diff origin/main...HEAD  (the amended range, not the delta since
-  the last review — a fix that moved the finding shows only there)
-Gates reported: <command — result, with the quoted output; tear verify:
-  <quoted run, or `tear: n/a (no trigger)`>>
-Specialists triggered: <none | security, architecture, performance, accessibility, ui-review>
-
-Check: the range against the commission; the gates only under one of the four
-exceptions above.
-Deliver: verdict APPROVED | CHANGES REQUIRED, findings with file:line + severity,
-plus one status per prior finding — fixed / open — with the evidence you base it
-on, and a check that no fix merely moved the finding.
-Assert nothing you cannot evidence.
+Previous round: <verdict; each finding with location, severity and failure case>
+Recheck the whole amended range. For EACH prior finding report fixed or open
+with evidence: trace the original failure case. A defect that merely moved is open.
+Also look for regressions introduced by fixes and defects missed last round.
+Report each additional finding in full as new since the last round, status open.
 ```
+
+## Applying the contract
+
+Reject a verdict without a complete report. Use the [canonical levels and
+meanings](../../ratchet-gates/references/vocabulary.md); each `critical`/`high`
+becomes its own fix task in the one shared Step-5 round. The gate rule applies
+to every reviewer: mechanical checks are deterministic and CI independently
+checks the pushed artefact.
