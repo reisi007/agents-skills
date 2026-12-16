@@ -1,6 +1,6 @@
 ---
 name: Repo Plugins
-description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and time-aware worker aliases, and the model-fallback quota fallback chains.'
+description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and time-aware worker aliases, the model-300k capped aliases, and the model-fallback quota fallback chains.'
 metadata:
   opencode/autoinvoke: false
 ---

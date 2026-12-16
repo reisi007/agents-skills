@@ -23,6 +23,7 @@ plain `reload` can report a stale catalog:
 // ~/.config/opencode/opencode.jsonc
 "plugins": [
   "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
+  "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
   "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
 ]
 ```

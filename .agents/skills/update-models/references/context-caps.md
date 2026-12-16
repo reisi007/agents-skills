@@ -106,9 +106,9 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   configured 300k alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Plugin-owned 300k aliases cover
-  the caps (`hy4-flash-300k` used by root and all roles, the `*-300k` family
-  aliases and `worker-300k`); a ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. `hy4-flash-300k` (used by root
+  and all roles) is a static global-config alias; the plugin-owned caps are the
+  `*-300k` family aliases and `worker-300k`. A ladder of every size is clutter.
 
 ## Alternative, and verify
 
