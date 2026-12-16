@@ -122,7 +122,7 @@ timer. `model-allowlist` performs no session model switching and never calls
 
 ## Automatic capped aliases (`model-300k`)
 
-`.agents/plugins/model-300k/` is the third repo-loaded plugin (four files:
+`.agents/plugins/model-300k/` is a repo-loaded plugin (four files:
 `index.ts`, `policy.mjs`, `config.json`, `README.md`). Its `config.json` holds
 `providerID` (`opencode-go`), `contextCap` (`300000`), `aliasSuffix` (`-300k`),
 `nameSuffix` (` (300k)`). For every non-disabled model of that provider with a
@@ -156,7 +156,7 @@ transform or `session.switchModel`. Verify with
 
 ## Quota fallback chains (`model-fallback`)
 
-`.agents/plugins/model-fallback/` is the second repo-loaded plugin (`index.ts`,
+`.agents/plugins/model-fallback/` is a repo-loaded plugin (`index.ts`,
 `policy.mjs`, `config.json`, `README.md`); its README is the operational guide.
 `chains` in its `config.json` maps a model key `provider/model` to an ordered
 list of `provider/model[#variant]` entries; a `#variant` is carried into the

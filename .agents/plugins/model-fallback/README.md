@@ -12,7 +12,7 @@ versioned repo; `git pull` updates code and config together.
 ## Install (every device)
 
 Point the global `plugins` array at this **directory** (absolute path, adjusted
-per device) next to `model-allowlist`. Remove any stale
+per device) next to `model-allowlist` and `model-300k`. Remove any stale
 `~/.config/opencode/plugins/model-fallback/` copy or direct `.ts` file so the
 plugin ID is not registered twice. Restart the service:
 
