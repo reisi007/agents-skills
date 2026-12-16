@@ -1,5 +1,4 @@
-// Repo-loaded, per-provider model allowlist plugin. See README.md here for
-// installation, config.json semantics and verification.
+// Repo-loaded model allowlist plugin: see README.md for semantics/verification.
 import { readFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin"
 import {
@@ -10,6 +9,8 @@ import {
   nextTransition,
   nextUtcMidnight,
   parseTarget,
+  PRERELEASE,
+  shouldHideFamilyModel,
   versionTuple,
 } from "./policy.mjs"
 
@@ -77,6 +78,8 @@ type Candidate = {
   rank: number
 }
 type Targets = Record<string, string>
+// Aliases resolved by the current selection pass (not stale/ambiguous last).
+const resolvedAliases = new WeakMap<Targets, Set<string>>()
 
 // config.json drives the allowlist, the worker forwarding and every family
 // alias. Global opencode.jsonc must NOT declare plugin-owned aliases: its
@@ -95,11 +98,7 @@ async function fetchJson(url: string) {
 }
 
 // --- Generic family latest aliases -----------------------------------------
-// One stable picker alias per "providerID/family" rule. Candidates come from
-// the registered provider catalog only; family/status/limits/cost are the
-// catalog's own metadata. Dates are never used to order versions.
-const PRERELEASE =
-  /(?:^|[-_.])(?:preview|alpha|beta|rc|experimental)(?:[-_.]?\d+)*(?=$|[-_.])/i
+// One alias per rule from registered catalog metadata; dates never order versions.
 
 function releaseRank(
   model: CatalogModel,
@@ -136,8 +135,7 @@ export function familyCandidates(
     if (!record?.models) continue
     for (const model of record.models.values()) {
       if (model.providerID !== providerID || model.family !== family) continue
-      // Config and worker aliases forward to another model; they are not
-      // independent versions of this family.
+      // Aliases forward to another model; they are not family versions.
       if (model.id !== model.modelID || model.enabled === false) continue
       if (model.type && model.type !== "chat") continue
       const label = `${key}/${model.id}`
@@ -154,9 +152,7 @@ export function familyCandidates(
   return out
 }
 
-// A free route is eligible only with POSITIVE unlimited evidence from the
-// same provider's tracker record. The shipped tracker has none: its free
-// models are limited-time/quota-bearing (and mostly under provider `opencode`).
+// Free routes need POSITIVE unlimited evidence from the same provider's tracker.
 export function freeModelEvidence(
   document: any,
   families: Record<string, FamilyRule> | undefined,
@@ -180,10 +176,8 @@ export function freeModelEvidence(
   return { known, unlimited }
 }
 
-// Highest stable version wins; stable outranks any prerelease. Only a paid and
-// an unlimited-free route of the SAME provider/family/version tie-break, with
-// unlimited-free preferred. Ambiguity/no stable candidate keeps the last valid
-// target and reports why. `last` is alias -> "provider/model".
+// Highest stable version wins; only same-version paid/free routes tie-break.
+// Missing/ambiguous/no-stable keeps the last target and reports why.
 export function selectFamilyTargets(
   candidates: Candidate[],
   config: Config,
@@ -193,6 +187,7 @@ export function selectFamilyTargets(
   knownFreeIDs: Set<string> = new Set(),
 ): Targets {
   const result: Targets = { ...last }
+  const resolved = new Set<string>()
   const families = config.familyAliases?.families ?? {}
   for (const [key, rule] of Object.entries(families)) {
     if (rule.disabled) continue
@@ -231,14 +226,15 @@ export function selectFamilyTargets(
       continue
     }
     result[rule.alias] = `${providerID}/${top[0].model.id}`
+    resolved.add(rule.alias)
   }
+  resolvedAliases.set(result, resolved)
   return result
 }
 
-// Copy the chosen catalog definition, then overlay only the rule's picker
-// name, forwarding ID, cap and settings. A missing base definition leaves the
-// alias untouched (fail closed); replaying a changed target starts from fresh
-// catalog metadata, so no stale capabilities/variants/cost survive.
+// Copy chosen catalog metadata; overlay name/forwarding/cap/settings. A missing
+// base leaves the alias untouched. Resolved latest targets hide strictly older
+// concrete versions (same-version routes stay visible); fail-open otherwise.
 export function applyFamilyAliases(
   editor: ProviderEditor,
   config: Config,
@@ -261,8 +257,7 @@ export function applyFamilyAliases(
     }
     editor.models.update(providerID, rule.alias, (draft) => {
       Object.assign(draft, structuredClone(base))
-      // The alias itself is always selectable, even if its template was
-      // hidden by an earlier model transform.
+      // The alias stays selectable even if its template was hidden earlier.
       draft.enabled = true
       draft.name = rule.name
       draft.modelID = modelID
@@ -276,6 +271,20 @@ export function applyFamilyAliases(
       }
       if (rule.settings) draft.settings = { ...draft.settings, ...rule.settings }
     })
+    const resolved = resolvedAliases.get(targets)
+    if (!resolved?.has(rule.alias)) continue
+    const family = key.slice(key.indexOf("/") + 1)
+    const targetVersion = versionTuple(rule.versionPattern, modelID)
+    if (!targetVersion) continue
+    for (const model of editor.get(providerID)?.models?.values() ?? []) {
+      if (model.id !== model.modelID || model.providerID !== providerID) continue
+      if (model.family !== family || model.enabled === false) continue
+      if (model.type && model.type !== "chat") continue
+      if (shouldHideFamilyModel(model, rule.versionPattern, targetVersion))
+        editor.models.update(providerID, model.id, (draft) => {
+          draft.enabled = false
+        })
+    }
   }
 }
 
@@ -303,14 +312,12 @@ export default Plugin.define({
       applyPolicy(editor, config)
     })
 
-    // Fetch once before installing aliases so replayable transforms see the
-    // current targets. No rule and no fallback means no worker switch.
+    // Fetch once before aliases so replayable transforms see current targets.
     const runtime = createWorkerRuntime({ config, fetchJson })
     await runtime.refresh()
     let currentTarget = runtime.target
 
-    // The quota document is the same bounded tracker fetch as the worker rule
-    // by default; a different configured URL is read separately.
+    // Quota evidence reuses the worker tracker fetch unless configured separately.
     const families = createFamilyRuntime(config)
     const quotaUrl = config.familyAliases?.quotaUrl
     families.refresh(runtime.document)
@@ -329,18 +336,15 @@ export default Plugin.define({
       )
     }
 
-    // Plugin-owned aliases: config-declared aliases are re-applied by the
-    // config overlay after transforms and would pin their modelID.
+    // Plugin-owned aliases: global config aliases would be re-applied/pinned late.
     await ctx.provider.transform((editor) => {
       applyWorkerAliases(editor, config, currentTarget)
       recompute(familyCandidates(editor as ProviderEditor, config.familyAliases?.families))
       applyFamilyAliases(editor as ProviderEditor, config, familyState.targets)
     })
 
-    // Refresh the registered provider catalog at each scheduled wake: family
-    // versions come from that catalog, not the quota document. Wakes follow
-    // worker-rule boundaries (at most daily), never a per-minute poll. Model
-    // listing reloads only when a forwarding target changes.
+    // Wake on worker-rule boundaries (at most daily); refresh the provider
+    // catalog, and reload model listing only when a target changed.
     let disposed = false
     let timer: ReturnType<typeof setTimeout> | undefined
     const scheduleNextWake = () => {

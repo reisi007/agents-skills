@@ -5,7 +5,7 @@ A local OpenCode V2 plugin with three independent, config-driven jobs:
 1. **Allowlist policies** — one per provider, with downward-only caps.
 2. **Family latest aliases** — seven family rules (seven active stable picker
    aliases) that forward to the highest *stable numeric version* of one family
-   in one provider's catalog.
+   in one provider's catalog and hide strictly older concrete versions.
 3. **Time-aware `worker` aliases** — two aliases that follow a runtime peak
    rule.
 
@@ -54,7 +54,9 @@ disables every other OpenAI model (including future ones). There is deliberately
 **no 1M OpenAI alias or variant**: catalog models advertising 1M/500k windows are
 disabled, and the four aliases cap both `context` and `input` to 272000 even when
 their target advertises more. `opencode-go` has no policy: its catalog models
-and the automatic 300k aliases from the `model-300k` plugin stay as configured.
+and the automatic 300k aliases from the `model-300k` plugin stay as configured,
+except that configured family rules hide strictly older concrete versions
+(latest-only visibility below).
 
 ### `familyAliases` — stable latest aliases
 
@@ -125,6 +127,24 @@ variants, cost, settings, limits), with only the rule's name, forwarding
 `modelID`, downward-only cap ceilings and settings overlaid. Replaying a
 changed target starts from fresh catalog metadata, so nothing stale survives
 a switch.
+
+**Latest-only visibility.** When a rule resolves an unambiguous latest stable
+target in the current catalog, older stable versions and prerelease or
+deprecated candidates of that provider/family (`id === modelID`, matching
+`versionPattern`, chat) are set `enabled: false`; the selected latest concrete
+source stays enabled with its full context window. Stable same-version route
+variants (for example a paid/free or pattern-excluded sibling) stay as they
+are; aliases and context-capped aliases stay selectable, and families without
+a configured rule are never touched. Unknown-status versions remain visible
+unless their IDs explicitly mark a prerelease. Missing, stale, no-stable or
+ambiguous selections also fail open: the alias keeps its last valid target and
+no candidate is hidden. Provider allowlist policies still win (the shipped
+OpenAI whitelist keeps all concrete OpenAI models hidden and exposes only the
+four 272k aliases). When a family advances, the alias retargets and previous
+or nonstable concrete candidates become hidden. `worker` / `worker-300k` are
+re-enabled on every transform and remain functional even when their configured
+target is now a hidden older concrete model; `model-300k` skips hidden
+candidates, so they cannot generate a stale capped alias.
 
 ### Data source and refresh
 
@@ -218,7 +238,11 @@ duplicate direct `hy4-flash-300k` row: `hy-flash-300k` already covers
 `hy4-flash` by target ID); `worker` /
 `worker-300k` sharing one target (`deepseek-v4.1-flash` off-peak,
 `hy4-flash` peak per the `deepseekv4.1flash1214` rule), distinct names,
-capped only on `worker-300k`. Global config may reference
+capped only on `worker-300k`; even if a newer family version hides one of
+those concrete targets, both worker aliases remain enabled. With multiple
+versions in the catalog only the selected latest concrete source of each
+`opencode-go` family (plus same-version routes and unrelated families) is
+enabled; strictly older versions are hidden. Global config may reference
 `opencode-go/hy-flash-300k` but must not define it under
 `providers.*.models`. Reloads are covered by the offline unit suite (no
 network, no real waits). After any config edit: `opencode service restart`.

@@ -147,11 +147,12 @@ sets `modelID` to the source, `name` to
 `limit` to `{ ...source.limit, context: contextCap }` and `enabled: true`. Free
 models are eligible.
 
-`sanitizeName` removes case-insensitive word `latest`, dotted version tokens
-with an optional V prefix (`V4.1`, `1.4`, `V2.6`) and standalone 3–4 digit
-release stamps (`1214`, `1017`), then collapses repeated whitespace/dashes and
-trims. A plain family marker without a dot (`Hy4`) survives, so
-`DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash` and the alias label is
+`sanitizeName` removes case-insensitive word `latest`, dotted and standalone
+version tokens (`V4.1`, `1.4`, `V4`, `GPT-5`), release stamps (`1214`, `1017`)
+and compact family markers such as `Hy4`, then collapses repeated
+whitespace/dashes and trims. One-letter identity names such as `o3`, Free and
+Contributor tiers, and the special Worker aliases are preserved.
+`DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash`, so the alias label is
 `DeepSeek Flash (300k)`. `Contributor` is protected: it marks training on
 contributor data, is never stripped and is restored from the model ID when the
 catalog name drops it (`iceman-contributor-free` shown as `Iceman Free` becomes

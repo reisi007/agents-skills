@@ -303,6 +303,8 @@ export function applyWorkerAliases(editor, config, target) {
       if (base) Object.assign(draft, structuredClone(base))
       draft.name =
         alias.aliasID === WORKER_ALIAS ? WORKER_ALIAS_NAME : WORKER_CAPPED_ALIAS_NAME
+      // A worker target may be an older concrete model hidden from the picker.
+      draft.enabled = true
       draft.modelID = base?.modelID ?? alias.modelID
       if (alias.limit) draft.limit = { ...draft.limit, ...alias.limit }
       if (variants) draft.variants = structuredClone(variants)
@@ -373,6 +375,19 @@ export function compareVersions(a, b) {
     if (diff !== 0) return diff < 0 ? -1 : 1
   }
   return 0
+}
+
+export const PRERELEASE =
+  /(?:^|[-_.])(?:preview|alpha|beta|rc|experimental)(?:[-_.]?\d+)*(?=$|[-_.])/i
+const STABLE_STATUSES = new Set(["active", "stable", "final"])
+const NON_STABLE_STATUSES = new Set(["deprecated", "preview", "alpha", "beta", "rc", "experimental"])
+
+export function shouldHideFamilyModel(model, pattern, targetVersion) {
+  const version = versionTuple(pattern, model.id)
+  if (!version) return false
+  const status = typeof model.status === "string" ? model.status.toLowerCase() : undefined
+  return PRERELEASE.test(model.id) || NON_STABLE_STATUSES.has(status) ||
+    (STABLE_STATUSES.has(status) && compareVersions(version, targetVersion) < 0)
 }
 
 // The family alias manager (candidate collection, version ranking, free-quota

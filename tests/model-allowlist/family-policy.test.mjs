@@ -5,7 +5,11 @@ import { registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
-import { compareVersions, versionTuple } from "../../.agents/plugins/model-allowlist/policy.mjs";
+import {
+  applyWorkerAliases,
+  compareVersions,
+  versionTuple,
+} from "../../.agents/plugins/model-allowlist/policy.mjs";
 
 // index.ts owns the alias manager (the ratchet caps plugin files at 400
 // lines). Stub its only OpenCode import before importing it dynamically.
@@ -407,6 +411,139 @@ test("applyFamilyAliases copies catalog metadata and applies only rule caps/sett
   );
 });
 
+test("visibility hides older versions, keeps latest at full context and same-version routes", async () => {
+  const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
+  const editor = fakeProviderEditor([
+    model("openai", "gpt-5.6-sol", "gpt-sol", { limit: { context: 900000 } }),
+    model("openai", "gpt-6.1-sol", "gpt-sol"),
+    model("openai", "gpt-6.2-sol", "gpt-sol", {
+      limit: { context: 1048576, input: 500000 },
+    }),
+    model("openai", "gpt-6.4-sol-preview", "gpt-sol", { status: "preview" }),
+    model("openai", "gpt-6.5-sol-beta-unknown", "gpt-sol", { status: "mystery" }),
+    model("openai", "gpt-6.3-sol-deprecated", "gpt-sol", { status: "deprecated" }),
+    model("openai", "gpt-5.8-sol-unknown", "gpt-sol", { status: "mystery" }),
+    model("openai", "gpt-6.5-sol-unknown", "gpt-sol", { status: "mystery" }),
+    model("openai", "gpt-6.2-sol-free", "gpt-sol"),
+    model("openai", "gpt-6.2-sol-healthcare", "gpt-sol"),
+    model("openai", "gpt-4-other", "gpt-other"),
+  ]);
+  const targets = selectFamilyTargets(familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set());
+  assert.equal(targets["sol-272k"], "openai/gpt-6.2-sol");
+  applyFamilyAliases(editor, TEST_CONFIG, targets);
+  assert.equal(editor.getModel("openai", "gpt-5.6-sol").enabled, false);
+  assert.equal(editor.getModel("openai", "gpt-6.1-sol").enabled, false);
+  assert.equal(editor.getModel("openai", "gpt-6.4-sol-preview").enabled, false);
+  assert.equal(editor.getModel("openai", "gpt-6.5-sol-beta-unknown").enabled, false);
+  assert.equal(editor.getModel("openai", "gpt-6.3-sol-deprecated").enabled, false);
+  assert.notEqual(
+    editor.getModel("openai", "gpt-5.8-sol-unknown").enabled,
+    false,
+    "lower unknown-status versions fail open",
+  );
+  assert.notEqual(
+    editor.getModel("openai", "gpt-6.5-sol-unknown").enabled,
+    false,
+    "higher unknown-status versions fail open",
+  );
+  const latest = editor.getModel("openai", "gpt-6.2-sol");
+  assert.equal(latest.enabled, true, "selected latest concrete source stays enabled");
+  assert.deepEqual(latest.limit, { context: 1048576, input: 500000 }, "full context kept");
+  assert.notEqual(
+    editor.getModel("openai", "gpt-6.2-sol-free").enabled,
+    false,
+    "same-version route variant preserved",
+  );
+  assert.notEqual(
+    editor.getModel("openai", "gpt-6.2-sol-healthcare").enabled,
+    false,
+    "pattern-excluded same-version variant preserved",
+  );
+  assert.notEqual(
+    editor.getModel("openai", "gpt-4-other").enabled,
+    false,
+    "family without a configured rule untouched",
+  );
+  assert.equal(editor.getModel("openai", "sol-272k").modelID, "gpt-6.2-sol");
+  assert.equal(editor.getModel("openai", "sol-272k").enabled, true);
+});
+
+test("family target advance retargets aliases, hides old latest and keeps worker functional", async () => {
+  const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
+  const editor = fakeProviderEditor([
+    model("opencode-go", "hy4-flash", "hy-flash"),
+    model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
+  ]);
+  let targets = selectFamilyTargets(familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set());
+  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
+  applyFamilyAliases(editor, TEST_CONFIG, targets);
+  assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy4-flash");
+  assert.equal(editor.getModel("opencode-go", "worker").modelID, "hy4-flash");
+
+  editor.add(model("opencode-go", "hy5-flash", "hy-flash"));
+  editor.add(model("opencode-go", "deepseek-v5-flash", "deepseek-flash"));
+  targets = selectFamilyTargets(
+    familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set(), targets,
+  );
+  assert.equal(targets["hy-flash-300k"], "opencode-go/hy5-flash");
+  assert.equal(targets["deepseek-flash-300k"], "opencode-go/deepseek-v5-flash");
+  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
+  applyFamilyAliases(editor, TEST_CONFIG, targets);
+  assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy5-flash");
+  assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
+  assert.equal(editor.getModel("opencode-go", "hy4-flash").enabled, false);
+  assert.equal(editor.getModel("opencode-go", "deepseek-v4.1-flash").enabled, false);
+  assert.equal(editor.getModel("opencode-go", "hy5-flash").enabled, true);
+  assert.equal(editor.getModel("opencode-go", "deepseek-v5-flash").enabled, true);
+
+  // The configured worker peak target hy4-flash is now hidden, but both worker
+  // aliases remain selectable and forward to it; replay after hiding still works.
+  for (const [alias, context] of [["worker", undefined], ["worker-300k", 300000]]) {
+    const draft = editor.getModel("opencode-go", alias);
+    assert.equal(draft.enabled, true, alias);
+    assert.equal(draft.modelID, "hy4-flash", alias);
+    if (context) assert.equal(draft.limit.context, context);
+  }
+  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
+  assert.equal(editor.getModel("opencode-go", "worker").enabled, true);
+  assert.equal(editor.getModel("opencode-go", "worker-300k").enabled, true);
+  assert.equal(editor.getModel("opencode-go", "worker-300k").modelID, "hy4-flash");
+  assert.equal(editor.getModel("opencode-go", "hy4-flash").enabled, false);
+});
+
+test("visibility fails open on ambiguous, stale or missing targets", async () => {
+  const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
+  const ambiguous = fakeProviderEditor([
+    model("opencode-go", "hy3-flash", "hy-flash"),
+    model("opencode-go", "hy4-flash", "hy-flash"),
+    model("opencode-go", "hy5-flash", "hy-flash"),
+    model("opencode-go", "hy5-flash-alt", "hy-flash"),
+  ]);
+  const last = { "hy-flash-300k": "opencode-go/hy4-flash" };
+  const messages = [];
+  const targets = selectFamilyTargets(
+    familyCandidates(ambiguous, FAMILIES, (m) => messages.push(m)),
+    TEST_CONFIG, new Set(), last, (m) => messages.push(m),
+  );
+  assert.equal(targets["hy-flash-300k"], "opencode-go/hy4-flash", "last target kept");
+  assert.ok(messages.some((m) => /ambiguous top version/.test(m)));
+  applyFamilyAliases(ambiguous, TEST_CONFIG, targets);
+  for (const id of ["hy3-flash", "hy4-flash", "hy5-flash", "hy5-flash-alt"])
+    assert.notEqual(ambiguous.getModel("opencode-go", id).enabled, false, id);
+
+  const missing = fakeProviderEditor([
+    model("opencode-go", "hy3-flash", "hy-flash"),
+    model("opencode-go", "hy4-flash", "hy-flash"),
+  ]);
+  applyFamilyAliases(
+    missing, TEST_CONFIG, { "hy-flash-300k": "opencode-go/hy9-flash" },
+    silent,
+  );
+  assert.equal(missing.getModel("opencode-go", "hy-flash-300k"), undefined);
+  for (const id of ["hy3-flash", "hy4-flash"])
+    assert.notEqual(missing.getModel("opencode-go", id).enabled, false, id);
+});
+
 test("family runtime keeps last quota evidence on a failed refresh", async () => {
   const { createFamilyRuntime } = await pluginModule();
   const runtime = createFamilyRuntime(TEST_CONFIG);
@@ -506,6 +643,8 @@ test("plugin setup owns aliases, never switches sessions and reloads only on cha
     editor.add(model("opencode-go", "deepseek-v5-flash", "deepseek-flash"));
     await timers[0].fn();
     assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
+    assert.equal(editor.getModel("opencode-go", "deepseek-v4.1-flash").enabled, false);
+    assert.equal(editor.getModel("opencode-go", "deepseek-v5-flash").enabled, true);
     assert.equal(requests, 2, "one tracker fetch per scheduled wake");
     assert.equal(modelReloads, 1, "reload model listing only for a changed target");
     // A failed source refresh keeps the last valid target and does not reload.
