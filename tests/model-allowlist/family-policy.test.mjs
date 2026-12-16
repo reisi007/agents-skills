@@ -32,14 +32,11 @@ const CONFIG = JSON.parse(
   readFileSync(join(ROOT, ".agents", "plugins", "model-allowlist", "config.json"), "utf8"),
 );
 const SHIPPED = CONFIG.familyAliases.families;
-// Functional family tests exercise the hy rule as if enabled; the shipped
-// config disables it so model-300k owns the visible capped Hy4 alias.
+// The shipped hy rule is enabled (plugin-owned `hy-flash-300k`, the fixed
+// Hy 300k default); a synthetic disabled copy exercises the inert path below.
 const FAMILIES = structuredClone(SHIPPED);
-delete FAMILIES["opencode-go/hy-flash"].disabled;
-// Functional tests use a config with the hy rule enabled; shipped-config
-// behaviour is checked separately above.
+// Functional tests use a config with the hy rule enabled.
 const TEST_CONFIG = structuredClone(CONFIG);
-delete TEST_CONFIG.familyAliases.families["opencode-go/hy-flash"].disabled;
 const pluginModule = async () => await import(INDEX);
 
 const model = (providerID, id, family, extra = {}) => ({
@@ -130,20 +127,41 @@ test("config.json owns seven provider/family rules; arrays are the shipped ones"
   assert.equal(FAMILIES["openai/gpt-astra"].settings?.reasoningEffort, undefined);
   assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 300000, "capped by the device config");
   assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit.context, 300000, "capped by the device config");
-  assert.equal(SHIPPED["opencode-go/hy-flash"].disabled, true, "visible Hy4 300k alias comes from model-300k");
+  assert.equal(SHIPPED["opencode-go/hy-flash"].disabled, undefined, "hy-flash-300k is plugin-owned and enabled");
   // Same-family IDs are not hardcoded: each rule is a config pattern.
   for (const rule of Object.values(FAMILIES))
     assert.match(rule.versionPattern, /\(\?<version>/);
 });
 
-test("shipped config disables hy-flash-300k; the rule is fully inert", async () => {
+test("shipped config enables hy-flash-300k as the plugin-owned Hy 300k default", async () => {
   const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash"),
   ]);
   const targets = selectFamilyTargets(familyCandidates(editor, SHIPPED), CONFIG, new Set());
+  assert.equal(targets["hy-flash-300k"], "opencode-go/hy4-flash");
+  applyFamilyAliases(editor, CONFIG, targets, silent);
+  const alias = editor.getModel("opencode-go", "hy-flash-300k");
+  assert.equal(alias?.modelID, "hy4-flash");
+  assert.equal(alias?.name, "Hy Flash (300k)");
+  assert.equal(alias?.limit?.context, 300000);
+  assert.deepEqual(editor.updates, ["opencode-go/hy-flash-300k"]);
+});
+
+test("a disabled family rule is fully inert (generic)", async () => {
+  const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
+  const disabledConfig = structuredClone(CONFIG);
+  disabledConfig.familyAliases.families["opencode-go/hy-flash"].disabled = true;
+  const editor = fakeProviderEditor([
+    model("opencode-go", "hy4-flash", "hy-flash"),
+  ]);
+  const targets = selectFamilyTargets(
+    familyCandidates(editor, disabledConfig.familyAliases.families),
+    disabledConfig,
+    new Set(),
+  );
   assert.equal(targets["hy-flash-300k"], undefined, "disabled rule is inert");
-  applyFamilyAliases(editor, CONFIG, { "hy-flash-300k": "opencode-go/hy4-flash" }, silent);
+  applyFamilyAliases(editor, disabledConfig, { "hy-flash-300k": "opencode-go/hy4-flash" }, silent);
   assert.equal(editor.getModel("opencode-go", "hy-flash-300k"), undefined);
   assert.deepEqual(editor.updates, []);
 });
@@ -200,7 +218,7 @@ test("familyCandidates uses the registered provider catalog only", async () => {
     model("openai", "gpt-8-luna", "gpt-luna", { status: "mystery" }),
     model("synthetic", "gpt-9-luna", "gpt-luna"),
     model("opencode-go", "hy4-flash", "hy-flash"),
-    model("opencode-go", "hy4-flash-300k", "hy-flash", { modelID: "hy4-flash" }),
+    model("opencode-go", "hy-flash-300k", "hy-flash", { modelID: "hy4-flash" }),
     model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
   ]);
   const messages = [];
@@ -455,10 +473,10 @@ test("plugin setup owns aliases, never switches sessions and reloads only on cha
       "openai/sol-272k",
       "openai/astra-272k",
       "opencode-go/deepseek-flash-300k",
+      "opencode-go/hy-flash-300k",
     ]);
-    // A disabled rule is skipped by both the selector and the alias writer,
-    // so setup writes no hy-flash-300k. The visible capped Hy4 alias is the
-    // static global-config entry. Assert forwarding only for aliases setup owns.
+    // Assert forwarding only for aliases setup owns (all shipped rules are
+    // enabled; a disabled rule would be skipped by selector and writer).
     const ownedAliases = new Set(
       Object.values(SHIPPED)
         .filter((rule) => !rule.disabled)
@@ -469,11 +487,13 @@ test("plugin setup owns aliases, never switches sessions and reloads only on cha
       const providerID = target.split("/")[0];
       assert.equal(editor.getModel(providerID, alias).modelID, target.split("/")[1]);
     }
+    assert.equal(expected["hy-flash-300k"], "opencode-go/hy4-flash");
     assert.equal(
-      editor.getModel("opencode-go", "hy-flash-300k"),
-      undefined,
-      "disabled hy family rule writes no alias (model-300k owns hy4-flash-300k)",
+      editor.getModel("opencode-go", "hy-flash-300k")?.modelID,
+      "hy4-flash",
+      "setup writes the plugin-owned hy-flash-300k alias forwarding to hy4-flash",
     );
+    assert.equal(editor.getModel("opencode-go", "hy-flash-300k")?.limit?.context, 300000);
     assert.equal(editor.getModel("openai", "luna-272k").limit.input, 272000);
     assert.equal(editor.getModel("openai", "sol-272k").limit.input, 272000);
     assert.equal(editor.getModel("openai", "astra-272k").limit.context, 272000);

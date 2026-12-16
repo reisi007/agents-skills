@@ -15,9 +15,10 @@
     "timezone": "UTC",
     "minutesBefore": 15,
     "targets": {
-      "offPeak": "opencode-go/hy4-flash",
-      "peak": "opencode-go/hy4-flash-300k"
+      "offPeak": "opencode-go/deepseek-v4.1-flash",
+      "peak": "opencode-go/hy4-flash"
     },
+    "ruleKey": "deepseekv4.1flash1214",
     "limit": { "context": 300000 },
     "variants": {
       "low": { "offPeak": "low", "peak": "none" },
@@ -63,7 +64,6 @@
       "opencode-go/hy-flash": {
         "alias": "hy-flash-300k",
         "name": "Hy Flash (300k)",
-        "disabled": true,
         "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
         "limit": { "context": 300000 }
       },

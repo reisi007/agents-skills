@@ -152,25 +152,59 @@ const CATALOG = [
   },
 ];
 
-test("config.json ships targets, cap, buffer and rules URL but no rule", () => {
+test("config.json ships targets, cap, buffer, rules URL and ruleKey but no fallback schedule", () => {
   assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
   assert.equal(WORKER.timezone, "UTC");
   assert.equal(WORKER.minutesBefore, 15);
   assert.ok(!Object.hasOwn(WORKER, "pollMs"));
   assert.equal(WORKER.rulesUrl, "https://ocgo-pricing.all-the.rest/data/latest.json");
   assert.deepEqual(WORKER.targets, {
-    offPeak: "opencode-go/hy4-flash",
-    peak: "opencode-go/hy4-flash-300k",
+    offPeak: "opencode-go/deepseek-v4.1-flash",
+    peak: "opencode-go/hy4-flash",
   });
+  assert.equal(WORKER.ruleKey, "deepseekv4.1flash1214");
   assert.deepEqual(WORKER.limit, { context: 300000 });
   assert.ok(!Object.hasOwn(WORKER, "peakDaysUtc"));
   assert.ok(!Object.hasOwn(WORKER, "windowsUtc"));
-  assert.ok(!Object.hasOwn(WORKER, "ruleKey"));
   assert.ok(!WORKER.schedule || Object.keys(WORKER.schedule).length === 0);
   assert.equal(scheduleFromConfig(WORKER), undefined);
   assert.equal(resolveSchedule(undefined, WORKER), undefined);
   for (const target of Object.values(WORKER.targets))
     assert.ok(!parseTarget(target).modelID.endsWith("-free"), target);
+});
+
+test("shipped ruleKey resolves the tracker-style peak rule to deepseek off-peak / hy4 peak", () => {
+  // Tracker-style document keyed by the shipped ruleKey (the normalized
+  // off-peak ID alone would be `deepseekv4.1flash`, without the `1214`
+  // release stamp the tracker carries).
+  const runtime = {
+    peakRules: {
+      "deepseekv4.1flash1214": {
+        timezone: "UTC",
+        peak: { days: [1, 2, 3, 4, 5], windowsUtc: [[1, 4]] },
+        offPeak: { days: [0, 6], allDay: true },
+      },
+    },
+  };
+  const schedule = resolveSchedule(runtime, WORKER);
+  assert.deepEqual(schedule, {
+    timezone: "UTC",
+    days: [1, 2, 3, 4, 5],
+    windows: [[60, 240]],
+    minutesBefore: 15,
+  });
+  // The override key is what selects the rule: without it there is no match.
+  assert.equal(parsePeakRules(runtime, WORKER.targets.offPeak, undefined, 15), undefined);
+  assert.deepEqual(
+    parsePeakRules(runtime, WORKER.targets.offPeak, WORKER.ruleKey, WORKER.minutesBefore),
+    schedule,
+  );
+  // Monday 2026-01-05 02:00 UTC is inside the peak window (with the 15-minute
+  // buffer); Saturday 2026-01-10 02:00 UTC is off-peak.
+  assert.equal(workerTarget(utc(5, 2, 0), WORKER, schedule), "opencode-go/hy4-flash");
+  assert.equal(workerTarget(utc(10, 2, 0), WORKER, schedule), "opencode-go/deepseek-v4.1-flash");
+  // No schedule at all keeps the off-peak target.
+  assert.equal(workerTarget(utc(5, 2, 0), WORKER, undefined), WORKER.targets.offPeak);
 });
 
 test("parsePeakRules reads a generic peakRules map by normalized target ID", () => {
@@ -670,9 +704,10 @@ test("index.ts fetches at setup, schedules one wake, reloads on change and clear
   assert.equal(plugin.id, "model-allowlist");
 
   // A rule covering every instant makes the expected target time-independent.
+  // Keyed by the shipped ruleKey, so the wired plugin selects it.
   const always = {
     peakRules: {
-      hy4flash: {
+      [WORKER.ruleKey]: {
         timezone: "UTC",
         peak: { days: [0, 1, 2, 3, 4, 5, 6], windowsUtc: [[0, 24]] },
         offPeak: { days: [], allDay: true },

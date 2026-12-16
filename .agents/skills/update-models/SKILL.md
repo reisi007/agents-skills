@@ -161,7 +161,9 @@ the plugin's `config.json`, never in global config (hidden `repo-plugins` skill)
 **Capping a window.** A window far larger than the work needs compacts late and lets
 the transcript drift. Cap it with an **alias** — `providers.<provider>.models.<id>-<cap>k`,
 same catalog `modelID`, only `limit.context` lower (recipe, inherited fields and the
-measured evidence: `references/context-caps.md`). Only for the models the config
+measured evidence: `references/context-caps.md`); plugin-owned aliases such as
+`opencode-go/hy-flash-300k` are the exception — global config may reference them
+as `model` strings but must not define them under `providers.*.models`. Only for the models the config
 actually selects; main agents (`plan`, `build`) take the larger cap, subagents the
 smaller one, a single cap for all agents is allowed when the user asks for one
 default, and a main agent that must also serve as a subagent keeps `mode: all`.
@@ -186,9 +188,11 @@ array so repo updates take effect). Re-verify after every OpenCode upgrade.
 **Time-aware worker aliases (repo plugin).** The same versioned plugin owns two
 plugin-owned aliases whose forwarding target follows the applicable peak/off-peak
 windows read at runtime from the versioned model data's `peakRules` (mapped from
-the configured off-peak target ID); an explicit `config.json` schedule is a
+the configured off-peak target ID or the shipped `worker.ruleKey`
+`deepseekv4.1flash1214`; shipped targets `opencode-go/deepseek-v4.1-flash`
+off-peak / `opencode-go/hy4-flash` peak); an explicit `config.json` schedule is a
 fallback only and there is no built-in default schedule — with neither source
-both aliases keep one stable target. They are the stable choice for a worker
+both aliases keep the off-peak target. They are the stable choice for a worker
 workload, so the user does not switch models manually, and they are **not**
 declared in global `opencode.jsonc` (the overlay would pin their target).
 Installation and verification: the hidden `repo-plugins` skill (load by exact
