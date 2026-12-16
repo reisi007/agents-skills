@@ -21,6 +21,7 @@ type FamilyRule = {
   versionPattern: string
   limit?: Cap
   settings?: Record<string, unknown>
+  disabled?: boolean
 }
 type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl: string }
 type Config = {
@@ -194,6 +195,7 @@ export function selectFamilyTargets(
   const result: Targets = { ...last }
   const families = config.familyAliases?.families ?? {}
   for (const [key, rule] of Object.entries(families)) {
+    if (rule.disabled) continue
     const slash = key.indexOf("/")
     const providerID = key.slice(0, slash)
     const family = key.slice(slash + 1)
@@ -245,6 +247,10 @@ export function applyFamilyAliases(
 ) {
   const families = config.familyAliases?.families ?? {}
   for (const [key, rule] of Object.entries(families)) {
+    if (rule.disabled) {
+      report(`${key}: disabled by config, no alias written`)
+      continue
+    }
     const target = targets[rule.alias]
     if (!target) continue
     const { providerID, modelID } = parseTarget(target)

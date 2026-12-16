@@ -117,7 +117,7 @@ Diff what landed (Snippets §5; fresh clone: check all). Report drift and why
 | `.agents/rules/` | Check delivery (§2a). Inline new mandatory duties; update only changed duties, never expand shorthand for wording differences. Preserve pointer and build-flow exceptions. |
 | New skill | Verify exact ID resolves in a fresh session; no new wiring. |
 | `.agents/commands/` | Compare contents, copy new/changed templates, remove machine copies of deleted templates only. |
-| `.agents/plugins/*` | Follow `repo-plugins`: absolute repo paths in global `plugins`, remove stale copies/direct `.ts` in global plugins dir, `opencode service restart`, check `opencode plugin list` for `model-allowlist` and `model-fallback`, verify chains and `/api/model` (four OpenAI aliases 272000/272000, Go aliases enabled, assignments unchanged). Never redeclare plugin aliases. |
+| `.agents/plugins/*` | Follow `repo-plugins`: absolute repo paths in global `plugins`, remove stale copies/direct `.ts` in global plugins dir, `opencode service restart`, check `opencode plugin list` for `model-allowlist`, `model-300k` and `model-fallback`, verify chains and `/api/model` (four OpenAI aliases 272000/272000, Go aliases enabled, assignments unchanged). Never redeclare plugin aliases. |
 | This skill §§2–3 or related references | Check skill paths, global inline duties and MCP wiring. |
 | Snippets §6 | Reapply `advisor` in global config; sync `working-rules.md` and inline duty. |
 | README setup or `.githooks/` | Repeat affected steps (URL, install, hook path); don't recreate this repo's removed hooks. |

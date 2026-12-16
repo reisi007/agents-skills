@@ -1,8 +1,9 @@
 # Repo plugins — setup and verification detail
 
-Background for the hidden `repo-plugins` skill. Two versioned plugins live under
+Background for the hidden `repo-plugins` skill. Three versioned plugins live under
 `.agents/plugins/`: `model-allowlist/` (four files: `index.ts`, `policy.mjs`,
-`config.json`, `README.md`; the full operational guide is that README) and
+`config.json`, `README.md`; the full operational guide is that README),
+`model-300k/` (same four-file layout; see the section below) and
 `model-fallback/` (same four-file layout; see its README and the section below).
 
 ## Why the repo path matters
@@ -23,10 +24,15 @@ run `opencode service restart` — a plain `reload` can report a stale catalog.
   blacklist; `disabled` always wins in both modes. `limits` are downward-only
   ceilings on `context` and `input`.
 - Shipped: only `openai`, with the four stable aliases at `272000` / `272000`.
+  There is deliberately no 1M OpenAI variant: every other OpenAI catalog model
+  (including future 1M entries) is disabled and the four aliases cap both
+  `context` and `input` at `272000` even when the target advertises more.
   Providers without a policy — including `opencode-go` — are untouched by a
-  policy: its catalog originals stay uncapped, while the plugin-owned
-  `familyAliases` rules cap `deepseek-flash-latest` / `hy-flash-latest` at
-  `limit.context` `300000` (`input` inherited from the target).
+  policy: its catalog originals stay uncapped, while the active plugin-owned
+  `familyAliases` rules cap `deepseek-flash-300k` / `muse-ember-300k` at
+  `limit.context` `300000` (`input` inherited). The `hy-flash-300k` rule ships
+  disabled; the global config declares the visible `hy4-flash-300k` cap and
+  `model-300k` skips that ID.
 - The plugin-owned family aliases are in `familyAliases` (see below), not in
   global config; keep them in the OpenAI policy's `enabled` list so they stay
   selectable.
@@ -57,20 +63,21 @@ run `opencode service restart` — a plain `reload` can report a stale catalog.
   are ignored; without `variants` the catalog's own variants are left alone.
   Configure it in `config.json`, never in global config.
 
-## Family latest aliases (`familyAliases`)
+## Family aliases (`familyAliases`)
 
 The top-level `familyAliases` block has `quotaUrl` (same tracker document as
 `worker.rulesUrl`) and `families`, keyed `providerID/family`. Shipped rules:
 
 ```jsonc
-"openai/gpt-luna":  { "alias": "luna-latest-272", "name": "Luna latest (272k)",
+"openai/gpt-luna":  { "alias": "luna-272k", "name": "Luna (272k)",
                       "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
                       "limit": { "context": 272000, "input": 272000 } }
-// openai/gpt-terra -> terra-latest-272, same 272000/272000 caps
-// openai/gpt-sol -> sol-latest-272, same 272000/272000 caps (no settings override)
-// openai/gpt-astra -> astra-latest-272, same 272000/272000 caps (no settings override)
-// opencode-go/deepseek-flash -> deepseek-flash-latest, context capped 300000
-// opencode-go/hy-flash -> hy-flash-latest, context capped 300000 (input inherited)
+// openai/gpt-terra -> terra-272k, same 272000/272000 caps
+// openai/gpt-sol -> sol-272k, same 272000/272000 caps (no settings override)
+// openai/gpt-astra -> astra-272k, same 272000/272000 caps (no settings override)
+// opencode-go/deepseek-flash -> deepseek-flash-300k, context capped 300000
+// opencode-go/hy-flash -> hy-flash-300k, context capped 300000 (input inherited), shipped disabled: global config owns hy4-flash-300k
+// opencode-go/muse-ember -> muse-ember-300k, context capped 300000
 ```
 
 `versionPattern`'s anchored named `version` group is parsed into numeric
@@ -94,9 +101,10 @@ IDs are under provider `opencode` (e.g. `opencode/hy4-flash-free`), not
 `opencode-go`, so none is currently eligible. On a same-version paid/unlimited
 tie the unlimited route wins. The worker free-target guard is unchanged.
 
-All six aliases are created in `ctx.provider.transform` by copying the
+Six active aliases are created in `ctx.provider.transform` by copying the
 chosen catalog definition and overlaying name/modelID, downward-only limit
-ceilings and settings. OpenCode
+ceilings and settings (the shipped `hy-flash` rule is disabled, so its alias
+is not written). OpenCode
 re-applies config-declared aliases in a **late** model transform, so an alias
 still present in `opencode.jsonc` would be pinned to its fixed `modelID`. The
 Luna/Terra aliases were therefore migrated out of global config (backup first,
@@ -112,6 +120,40 @@ A failed fetch keeps the last rule/evidence and therefore the last target.
 timer. `model-allowlist` performs no session model switching and never calls
 `session.switchModel`; only `model-fallback` does that (see below).
 
+## Automatic capped aliases (`model-300k`)
+
+`.agents/plugins/model-300k/` is the third repo-loaded plugin (four files:
+`index.ts`, `policy.mjs`, `config.json`, `README.md`). Its `config.json` holds
+`providerID` (`opencode-go`), `contextCap` (`300000`), `aliasSuffix` (`-300k`),
+`nameSuffix` (` (300k)`). For every non-disabled model of that provider with a
+numeric `limit.context > contextCap` and `id === modelID` (never an alias of an
+alias), the provider transform writes an alias that copies the source definition,
+sets `modelID` to the source, `name` to
+`sanitizeName(source.name ?? source.modelID ?? source.id) + nameSuffix`,
+`limit` to `{ ...source.limit, context: contextCap }` and `enabled: true`. Free
+models are eligible.
+
+`sanitizeName` removes case-insensitive word `latest`, dotted version tokens
+with an optional V prefix (`V4.1`, `1.4`, `V2.6`) and standalone 3–4 digit
+release stamps (`1214`, `1017`), then collapses repeated whitespace/dashes and
+trims. A plain family marker without a dot (`Hy4`) survives, so
+`DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash` and the alias label is
+`DeepSeek Flash (300k)`.
+
+Two dedupe rules avoid duplicate picker rows: skip when the generated alias ID
+already exists among the provider's models, and skip when a capped alias of
+that provider (`id !== modelID`, `aliasSuffix`, `limit.context <= contextCap`)
+already forwards to the same source model. Coverage is by target ID, never by
+display-name string, so the label is not authored twice. The latter rule
+suppresses a second row for `deepseek-v4.1-flash`, already covered by family
+alias `deepseek-flash-300k`. The root/agent default `hy4-flash-300k` is
+deliberately declared in global config for stability; the plugin skips it.
+Register this plugin after `model-allowlist` so its dedupe sees those aliases.
+Replays are idempotent because aliases this plugin creates are excluded.
+The plugin uses only `ctx.provider.transform` — no fetch, timers, model
+transform or `session.switchModel`. Verify with
+`node --test tests/model-300k/*.test.mjs` and the `/api/model` `jq` listing.
+
 ## Quota fallback chains (`model-fallback`)
 
 `.agents/plugins/model-fallback/` is the second repo-loaded plugin (`index.ts`,
@@ -123,9 +165,10 @@ recursively in place (the key stays a candidate, its own chain follows it);
 duplicates and cycles are removed, the root is never its own fallback, and
 malformed entries are skipped (and reported once at setup). Shipped chains: the
 four OpenAI 272k aliases each fall through the other three, then
-`opencode-go/deepseek-flash-latest`, then
-`opencode/muse-ember-1.1-free-300k`; `opencode-go/deepseek-flash-latest`,
-`hy-flash-latest`, `worker` and `worker-300k` fall through to the free model.
+`opencode-go/deepseek-flash-300k`, then
+`opencode-go/muse-ember-300k`; `opencode-go/deepseek-flash-300k`,
+`hy4-flash-300k` (declared in global config for root/agents), `worker` and `worker-300k` fall
+through to the paid Muse Ember alias.
 
 Mechanism (OpenCode V2 hooks):
 
@@ -220,7 +263,7 @@ After any edit: `opencode service restart`, then the checks below.
 ## Expected verification output
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs tests/model-fallback/*.test.mjs
+node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs tests/model-fallback/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
@@ -230,12 +273,14 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
-`opencode plugin list` shows `model-allowlist / local` and
+`opencode plugin list` shows `model-allowlist / local`, `model-300k / local` and
 `model-fallback / local`. The first `jq` filter
 shows under `openai` exactly the four stable aliases at `272000`/`272000`, plus
-under `opencode-go` the `deepseek-flash-latest` / `hy-flash-latest` aliases
-pointing at the top stable family version, capped at `300000` context
-(`input` inherited). The second shows both worker rows under
+under `opencode-go` the active `deepseek-flash-300k` / `muse-ember-300k` family
+aliases pointing at the top stable family version, capped at `300000` context
+(`input` inherited), and the per-model `-300k` aliases such as
+`subq-savant-1.4-free-300k`; `hy4-flash-300k` is declared in global config for
+root/agents, `hy-flash-300k` stays disabled. The second shows both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule and
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With

@@ -292,12 +292,18 @@ export function applyWorkerAliases(editor, config, target) {
   const variants = workerVariantsForSlot(config.worker, slot)
   const defaultEffort = defaultEffortForSlot(config.worker, slot)
   for (const alias of aliases) {
-    const base = record?.models?.get(alias.modelID)
+    const direct = record?.models?.get(alias.modelID)
+    // A target may itself be a config/plugin alias; resolve one hop so the
+    // forwarded row inherits real capabilities/cost regardless of transform
+    // order. Never chain further: the worker alias points at the catalog ID.
+    const base = direct && direct.id !== direct.modelID
+      ? record.models.get(direct.modelID) ?? direct
+      : direct
     editor.models.update(alias.providerID, alias.aliasID, (draft) => {
       if (base) Object.assign(draft, structuredClone(base))
       draft.name =
         alias.aliasID === WORKER_ALIAS ? WORKER_ALIAS_NAME : WORKER_CAPPED_ALIAS_NAME
-      draft.modelID = alias.modelID
+      draft.modelID = base?.modelID ?? alias.modelID
       if (alias.limit) draft.limit = { ...draft.limit, ...alias.limit }
       if (variants) draft.variants = structuredClone(variants)
       if (defaultEffort !== undefined)

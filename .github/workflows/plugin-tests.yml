@@ -20,4 +20,4 @@ jobs:
         with:
           node-version: lts/*
       - name: Run plugin unit tests
-        run: node --test tests/model-allowlist/*.test.mjs tests/model-fallback/*.test.mjs
+        run: node --test tests/model-allowlist/*.test.mjs tests/model-fallback/*.test.mjs tests/model-300k/*.test.mjs

@@ -9,9 +9,10 @@ metadata:
 
 The repo owns plugins under `.agents/plugins/`, loaded from the versioned repo:
 `git pull` updates code and config, with no machine copy or symlink. This hidden
-skill is loaded by exact ID during setup; two plugins are shipped:
-`model-allowlist` (policies, family/worker aliases) and `model-fallback`
-(quota/budget fallback chains).
+skill is loaded by exact ID during setup; three plugins are shipped:
+`model-allowlist` (policies, family/worker aliases), `model-300k` (automatic
+capped aliases for large models) and `model-fallback` (quota/budget fallback
+chains).
 Extended detail lives in [`references/details.md`](references/details.md).
 
 ## Install (per device)
@@ -20,6 +21,7 @@ Extended detail lives in [`references/details.md`](references/details.md).
 // ~/.config/opencode/opencode.jsonc
 "plugins": [
   "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
+  "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
   "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
 ]
 ```
@@ -32,7 +34,7 @@ ID twice. Restart the service; a plain `reload` can report a stale catalog:
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist / local and model-fallback / local must appear
+opencode plugin list          # model-allowlist, model-300k and model-fallback / local must appear
 ```
 
 ## What `model-allowlist` does
@@ -44,14 +46,14 @@ future — OpenAI model is disabled. Providers with no policy (including
 `opencode-go`) are untouched by a policy. No `*-free` target; root and every
 `agents.<role>.model` stay on the configured 300k alias.
 
-## Family latest aliases
+## Family aliases
 
-The plugin also owns six stable picker aliases, keyed
-`provider/family` in `config.json` under `familyAliases`: OpenAI
-`luna-latest-272` / `terra-latest-272` / `sol-latest-272` / `astra-latest-272`
-(all capped 272000/272000) and
-OpenCode Go `deepseek-flash-latest` /
-`hy-flash-latest` (both capped at `300000` context, `input` inherited). They forward to the highest **stable
+The plugin also defines seven `familyAliases` rules (six active picker
+aliases), keyed `provider/family` in `config.json`: OpenAI
+`luna-272k` / `terra-272k` / `sol-272k` / `astra-272k`
+(all capped 272000/272000) and OpenCode Go `deepseek-flash-300k` /
+`hy-flash-300k` (shipped with `disabled: true`) / `muse-ember-300k` (all capped at `300000` context, `input`
+inherited). They forward to the highest **stable
 numeric version** of their family in the **same provider's registered catalog**
 (`gpt-6` < `gpt-6.1`, DeepSeek v4.1 < v5, Hy4 < Hy5). A version comes from the
 anchored config regex's named `version` group on the model ID — never from
@@ -61,7 +63,7 @@ diagnostic. A single eligible candidate still gets its alias. Free is eligible
 only with positively verified unlimited quota in the same provider/family; the
 current tracker has none, so Free is excluded.
 
-All six aliases are **plugin-owned**: never declare them in global
+All family aliases are **plugin-owned**: never declare them in global
 `opencode.jsonc` (its late overlay would pin their `modelID`). The Luna/Terra
 entries were migrated out of global config; Sol/Astra exist only as
 plugin-owned aliases. Root and all agent model assignments were not changed. Refresh reuses the bounded tracker fetch at
@@ -70,6 +72,20 @@ wakes, no per-minute polling. Each wake refreshes the registered provider
 catalog; the model listing reloads only on a real target change. Sources that
 fail keep their last valid state. Detail: `references/details.md` and the plugin
 README.
+
+## Capped aliases for large models (`model-300k`)
+
+`.agents/plugins/model-300k/` creates one picker alias for every non-disabled
+`opencode-go` model whose `limit.context` is above the `300000` cap in its
+`config.json`. Alias IDs get `-300k`; labels get ` (300k)` after word `latest`,
+dotted versions (`V4.1`, `1.4`) and 3–4 digit release stamps (`1214`) are
+stripped — plain family markers such as `Hy4` survive. Free models are
+included. Two dedupe rules prevent duplicate-looking rows: no alias when its
+ID already exists, and no alias when another capped alias of the same provider
+already forwards to the same target model ID (e.g. model-allowlist's
+`deepseek-flash-300k` covering `deepseek-v4.1-flash`). The plugin only touches
+`ctx.provider.transform`: no fetch, timer, model transform or session switch.
+Detail: `.agents/plugins/model-300k/README.md`.
 
 ## Time-aware worker aliases
 
@@ -166,7 +182,7 @@ aliases are valid chain entries. Detail: `.agents/plugins/model-fallback/README.
    edit global config or touch a remote device unless asked.
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs tests/model-fallback/*.test.mjs
+node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs tests/model-fallback/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
@@ -176,12 +192,14 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: `opencode plugin list` shows both `model-allowlist / local` and
-`model-fallback / local`; the four OpenAI aliases at `272000/272000`, the two
-Go aliases forwarding to the top stable family version at `300000` context
-(`input` inherited), worker aliases on one target with `worker-300k` capped at
-`300000`; `model-fallback` logs `model-fallback: …` lines on a quota failure
-and `node --test` covers its chain/cooldown policy.
+Expected: `opencode plugin list` shows `model-allowlist / local`,
+`model-300k / local` and `model-fallback / local`; the four OpenAI aliases at `272000/272000`, the two active Go
+family aliases (`deepseek-flash-300k`, `muse-ember-300k`) forwarding to the top
+stable family version at `300000` context (`input` inherited), the
+`model-300k` per-model `-300k` rows, worker aliases on
+one target with `worker-300k` capped at `300000`; `model-fallback` logs
+`model-fallback: …` lines on a quota failure and `node --test` covers its
+chain/cooldown policy.
 
 Expected results and example config edits: `references/details.md`; full
 operational detail: `.agents/plugins/model-allowlist/README.md` and

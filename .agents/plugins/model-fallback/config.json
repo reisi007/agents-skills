@@ -11,37 +11,37 @@
     "provider.model-budget-limit"
   ],
   "chains": {
-    "openai/astra-latest-272": [
-      "openai/sol-latest-272",
-      "openai/terra-latest-272",
-      "openai/luna-latest-272",
-      "opencode-go/deepseek-flash-latest",
-      "opencode/muse-ember-1.1-free-300k"
+    "openai/astra-272k": [
+      "openai/sol-272k",
+      "openai/terra-272k",
+      "openai/luna-272k",
+      "opencode-go/deepseek-flash-300k",
+      "opencode-go/muse-ember-300k"
     ],
-    "openai/sol-latest-272": [
-      "openai/astra-latest-272",
-      "openai/terra-latest-272",
-      "openai/luna-latest-272",
-      "opencode-go/deepseek-flash-latest",
-      "opencode/muse-ember-1.1-free-300k"
+    "openai/sol-272k": [
+      "openai/astra-272k",
+      "openai/terra-272k",
+      "openai/luna-272k",
+      "opencode-go/deepseek-flash-300k",
+      "opencode-go/muse-ember-300k"
     ],
-    "openai/terra-latest-272": [
-      "openai/astra-latest-272",
-      "openai/sol-latest-272",
-      "openai/luna-latest-272",
-      "opencode-go/deepseek-flash-latest",
-      "opencode/muse-ember-1.1-free-300k"
+    "openai/terra-272k": [
+      "openai/astra-272k",
+      "openai/sol-272k",
+      "openai/luna-272k",
+      "opencode-go/deepseek-flash-300k",
+      "opencode-go/muse-ember-300k"
     ],
-    "openai/luna-latest-272": [
-      "openai/astra-latest-272",
-      "openai/sol-latest-272",
-      "openai/terra-latest-272",
-      "opencode-go/deepseek-flash-latest",
-      "opencode/muse-ember-1.1-free-300k"
+    "openai/luna-272k": [
+      "openai/astra-272k",
+      "openai/sol-272k",
+      "openai/terra-272k",
+      "opencode-go/deepseek-flash-300k",
+      "opencode-go/muse-ember-300k"
     ],
-    "opencode-go/deepseek-flash-latest": ["opencode/muse-ember-1.1-free-300k"],
-    "opencode-go/hy-flash-latest": ["opencode/muse-ember-1.1-free-300k"],
-    "opencode-go/worker": ["opencode/muse-ember-1.1-free-300k"],
-    "opencode-go/worker-300k": ["opencode/muse-ember-1.1-free-300k"]
+    "opencode-go/deepseek-flash-300k": ["opencode-go/muse-ember-300k"],
+    "opencode-go/worker": ["opencode-go/muse-ember-300k"],
+    "opencode-go/worker-300k": ["opencode-go/muse-ember-300k"],
+    "opencode-go/hy4-flash-300k": ["opencode-go/muse-ember-300k"]
   }
 }

@@ -159,8 +159,8 @@ test("config.json ships targets, cap, buffer and rules URL but no rule", () => {
   assert.ok(!Object.hasOwn(WORKER, "pollMs"));
   assert.equal(WORKER.rulesUrl, "https://ocgo-pricing.all-the.rest/data/latest.json");
   assert.deepEqual(WORKER.targets, {
-    offPeak: "opencode-go/deepseek-v4.1-flash",
-    peak: "opencode-go/hy4-flash",
+    offPeak: "opencode-go/hy4-flash",
+    peak: "opencode-go/hy4-flash-300k",
   });
   assert.deepEqual(WORKER.limit, { context: 300000 });
   assert.ok(!Object.hasOwn(WORKER, "peakDaysUtc"));
@@ -465,6 +465,24 @@ test("applyWorkerAliases replays both aliases after a target change", () => {
   assert.deepEqual(editor.removals, []);
 });
 
+test("applyWorkerAliases resolves an alias target one hop to inherit real metadata", () => {
+  const editor = fakeProviderEditor(CATALOG);
+  editor.models.update("synthetic", "capped-alias", (draft) => {
+    Object.assign(draft, structuredClone(CATALOG[0]));
+    draft.id = "capped-alias";
+    draft.modelID = "acme-v9-flash";
+    draft.limit = { context: 300000 };
+    draft.cost = { input: 9 };
+  });
+  applyWorkerAliases(editor, NO_RULE_CONFIG, "synthetic/capped-alias");
+  for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS]) {
+    const draft = editor.get(alias);
+    assert.equal(draft.modelID, "acme-v9-flash");
+    assert.deepEqual(draft.cost, { input: 0.5 }, "inherits catalog base, not the alias row");
+    assert.deepEqual(draft.capabilities, { reasoning: true });
+  }
+});
+
 test("slot and variant helpers build the stable list from the config map", () => {
   assert.equal(workerSlotForTarget(TARGET, NO_RULE_CONFIG.worker), "offPeak");
   assert.equal(workerSlotForTarget(PEAK_TARGET, NO_RULE_CONFIG.worker), "peak");
@@ -654,7 +672,7 @@ test("index.ts fetches at setup, schedules one wake, reloads on change and clear
   // A rule covering every instant makes the expected target time-independent.
   const always = {
     peakRules: {
-      "deepseekv4.1flash": {
+      hy4flash: {
         timezone: "UTC",
         peak: { days: [0, 1, 2, 3, 4, 5, 6], windowsUtc: [[0, 24]] },
         offPeak: { days: [], allDay: true },
@@ -670,7 +688,7 @@ test("index.ts fetches at setup, schedules one wake, reloads on change and clear
 
     const modelEditor = {
       list: () => [
-        { providerID: "openai", id: "luna-latest-272", limit: { context: 1000000, input: 1000000 } },
+        { providerID: "openai", id: "luna-272k", limit: { context: 1000000, input: 1000000 } },
       ],
       update(providerID, id, mutate) {
         const draft = { providerID, id, limit: { context: 1000000, input: 1000000 } };
