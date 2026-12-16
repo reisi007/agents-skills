@@ -79,21 +79,27 @@ README.
 ## Capped aliases for large models (`model-300k`)
 
 `.agents/plugins/model-300k/` creates one picker alias for every non-disabled
-`opencode-go` model whose `limit.context` is above the `300000` cap in its
-`config.json`. Alias IDs get `-300k`; labels get ` (300k)` after word `latest`,
-dotted versions (`V4.1`, `1.4`) and 3–4 digit release stamps (`1214`) are
-stripped — plain family markers such as `Hy4` survive. Free models are
-included. Two dedupe rules prevent duplicate-looking rows: no alias when its
-ID already exists, and no alias when another capped alias of the same provider
-already forwards to the same target model ID (e.g. model-allowlist's
-`deepseek-flash-300k` covering `deepseek-v4.1-flash`, and `hy-flash-300k`
-covering `hy4-flash`, so no duplicate direct `hy4-flash-300k` alias is
-planned). Uncapped catalog
-originals of `opencode-go` and `opencode` also get display-only
+model of each configured provider (`opencode-go` and `opencode`) whose
+`limit.context` is above the `300000` cap in its `config.json`. Alias IDs get
+`-300k`; labels get ` (300k)` after word `latest`, dotted versions (`V4.1`,
+`1.4`) and 3–4 digit release stamps (`1214`) are stripped — plain family
+markers such as `Hy4` survive. Free models are included. Two dedupe rules
+apply per provider: no alias when its ID already exists in that provider, and
+no alias when another static capped alias of the same provider already
+forwards to the same target model ID (e.g. model-allowlist's
+`deepseek-flash-300k` covering `deepseek-v4.1-flash`, and the active family
+alias `hy-flash-300k` covering `hy4-flash`, so no duplicate direct
+`hy4-flash-300k` alias is planned); an alias in one provider never suppresses
+a same-ID model in the other. The dynamic `worker-300k` alias is not counted
+as coverage because its target changes with peak rules, so a static
+`hy4-flash-300k` is still generated when no family alias covers that target.
+Per-model rows include `opencode/muse-ember-1.1-free-300k`. Uncapped catalog
+originals of `opencode-go` and `opencode` get display-only
 `<sanitized name> (<window>)` labels (e.g. `DeepSeek Flash (1M)`,
-`MiMo-Flash Free (200k)`); no model ID or limit changes. The plugin only
-touches `ctx.provider.transform`: no fetch, timer, model transform or session
-switch. Detail: `.agents/plugins/model-300k/README.md`.
+`MiMo-Flash Free (200k)`); no model ID or limit changes. All `-300k` aliases
+are plugin-owned and must never be declared manually in global config. The
+plugin only touches `ctx.provider.transform`: no fetch, timer, model transform
+or session switch. Detail: `.agents/plugins/model-300k/README.md`.
 
 ## Time-aware worker aliases
 

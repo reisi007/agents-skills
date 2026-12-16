@@ -72,11 +72,10 @@ function fakeProviderEditor(catalog) {
 
 test("config.json has the agreed values", () => {
   assert.deepEqual(CONFIG, {
-    providerID: "opencode-go",
+    providerIDs: ["opencode-go", "opencode"],
     contextCap: 300000,
     aliasSuffix: "-300k",
     nameSuffix: " (300k)",
-    labelProviderIDs: ["opencode-go", "opencode"],
   });
 });
 

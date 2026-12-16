@@ -165,11 +165,11 @@ test("planLabelRenames renames enabled originals of configured providers only", 
   ]);
   assert.deepEqual(planLabelRenames([], CONFIG), []);
   assert.deepEqual(
-    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, labelProviderIDs: [] }),
+    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, providerIDs: [] }),
     [],
   );
   assert.deepEqual(
-    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, labelProviderIDs: undefined }),
+    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, providerIDs: undefined }),
     [],
   );
 });
@@ -267,7 +267,7 @@ test("planCappedAliases filters provider, enabled, real model and context thresh
   const plans = planCappedAliases([
     model("opencode-go", "a-big"),
     model("openai", "gpt-big"),
-    model("opencode", "other-big"),
+    model("anthropic", "other-big"),
     model("opencode-go", "off", { enabled: false }),
     model("opencode-go", "unset", { enabled: undefined }),
     model("opencode-go", "alias", { modelID: "a-big" }),
@@ -278,6 +278,66 @@ test("planCappedAliases filters provider, enabled, real model and context thresh
   ], CONFIG);
   assert.deepEqual(plans.map((p) => p.id), ["a-big-300k", "unset-300k", "over-300k"]);
   assert.deepEqual(plans.map((p) => p.providerID), ["opencode-go", "opencode-go", "opencode-go"]);
+});
+
+test("planCappedAliases creates an alias for an opencode model above the cap", () => {
+  const plans = planCappedAliases([
+    model("opencode", "muse-ember-1.1-free", {
+      name: "Muse Ember 1.1 Free",
+      limit: { context: 1048576 },
+    }),
+  ], CONFIG);
+  assert.deepEqual(plans, [
+    {
+      providerID: "opencode",
+      id: "muse-ember-1.1-free-300k",
+      modelID: "muse-ember-1.1-free",
+      name: "Muse Ember Free (300k)",
+      limit: { context: 300000 },
+    },
+  ]);
+});
+
+test("planCappedAliases gives opencode models at or below the cap no alias", () => {
+  const plans = planCappedAliases([
+    model("opencode", "at-cap", { limit: { context: 300000 } }),
+    model("opencode", "below-cap", { limit: { context: 200000 } }),
+  ], CONFIG);
+  assert.deepEqual(plans, []);
+});
+
+test("planCappedAliases dedupes per provider, not globally", () => {
+  const goAlias = model("opencode-go", "x-300k", {
+    modelID: "X",
+    name: "X (300k)",
+    limit: { context: 300000 },
+  });
+  const models = [
+    model("opencode-go", "X", { name: "X" }),
+    model("opencode", "X", { name: "X" }),
+    goAlias,
+  ];
+  // A capped alias in opencode-go must not suppress opencode's alias.
+  assert.deepEqual(
+    planCappedAliases(models, CONFIG).map((p) => `${p.providerID}/${p.id}`),
+    ["opencode/X-300k"],
+  );
+
+  // And the reverse: an opencode alias must not suppress opencode-go's.
+  const opencodeAlias = model("opencode", "x-300k", {
+    modelID: "X",
+    name: "X (300k)",
+    limit: { context: 300000 },
+  });
+  const reverse = [
+    model("opencode-go", "X", { name: "X" }),
+    model("opencode", "X", { name: "X" }),
+    opencodeAlias,
+  ];
+  assert.deepEqual(
+    planCappedAliases(reverse, CONFIG).map((p) => `${p.providerID}/${p.id}`),
+    ["opencode-go/X-300k"],
+  );
 });
 
 test("planCappedAliases skips a generated ID that already exists", () => {
@@ -325,6 +385,28 @@ test("planCappedAliases skips any capped alias already covering the same model",
     }),
   ];
   assert.deepEqual(planCappedAliases(other, CONFIG), []);
+});
+
+test("planCappedAliases does not let worker-300k suppress hy4-flash-300k", () => {
+  const catalog = [
+    model("opencode-go", "hy4-flash", { name: "Hy4 Flash" }),
+    model("opencode-go", "worker-300k", {
+      modelID: "hy4-flash",
+      name: "Worker (300k)",
+      limit: { context: 300000 },
+    }),
+  ];
+  const plans = planCappedAliases(catalog, CONFIG);
+  assert.deepEqual(plans.map((p) => p.id), ["hy4-flash-300k"]);
+  assert.equal(plans[0].name, "Hy4 Flash (300k)");
+  assert.equal(plans[0].limit.context, 300000);
+
+  const editor = fakeProviderEditor(catalog);
+  const first = applyCappedAliases(editor, CONFIG);
+  assert.deepEqual(first.map((p) => p.id), ["hy4-flash-300k"]);
+  assert.equal(editor.getModel("opencode-go", "hy4-flash-300k").modelID, "hy4-flash");
+  assert.deepEqual(applyCappedAliases(editor, CONFIG), []);
+  assert.equal(editor.updates.length, 1);
 });
 
 test("planCappedAliases includes free models and preserves other limits", () => {

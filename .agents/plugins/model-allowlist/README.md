@@ -78,7 +78,10 @@ carry `disabled: true`; no shipped rule is disabled. The shipped
 Hy default for root/agents — it does **not** follow the `worker` schedule.
 Global config may reference `opencode-go/hy-flash-300k` as a `model` string,
 but must not define that alias under `providers.*.models` (the late config
-overlay would pin its `modelID`). The four OpenAI
+overlay would pin its `modelID`). `model-300k` creates the other per-model
+`-300k` aliases; because this active family alias covers `hy4-flash` by target
+ID, no duplicate direct `hy4-flash-300k` row is planned. All `-300k` aliases
+are plugin-owned and are never declared manually in global config. The four OpenAI
 rules and the three Go rules carry caps; no OpenAI rule carries a
 `settings` overlay. The OpenAI rules cap `limit.context`
 **and** `limit.input` (272000 each); the Go rules cap `limit.context` only
@@ -209,7 +212,8 @@ version; the active Go family aliases `opencode-go/deepseek-flash-300k`,
 `opencode-go/hy-flash-300k` (label `Hy Flash (300k)`, currently forwarding to
 Hy4, the fixed plugin-owned 300k default) and
 `muse-ember-300k` forwarding to the highest stable family version, plus the
-`model-300k` per-model aliases such as `subq-savant-1.4-free-300k` (no
+`model-300k` per-model aliases across both `opencode-go` and `opencode` such
+as `subq-savant-1.4-free-300k` and `opencode/muse-ember-1.1-free-300k` (no
 duplicate direct `hy4-flash-300k` row: `hy-flash-300k` already covers
 `hy4-flash` by target ID); `worker` /
 `worker-300k` sharing one target (`deepseek-v4.1-flash` off-peak,
