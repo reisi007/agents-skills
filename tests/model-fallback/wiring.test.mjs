@@ -25,18 +25,18 @@ const ALLOW_CONFIG = JSON.parse(
 );
 
 const OPENAI = [
-  "openai/astra-latest-272",
-  "openai/sol-latest-272",
-  "openai/terra-latest-272",
-  "openai/luna-latest-272",
+  "openai/astra-272k",
+  "openai/sol-272k",
+  "openai/terra-272k",
+  "openai/luna-272k",
 ];
 const GO = [
-  "opencode-go/deepseek-flash-latest",
-  "opencode-go/hy-flash-latest",
+  "opencode-go/deepseek-flash-300k",
+  "opencode-go/hy4-flash-300k",
   "opencode-go/worker",
   "opencode-go/worker-300k",
 ];
-const FREE_FALLBACK = "opencode/muse-ember-1.1-free-300k";
+const PAID_FALLBACK = "opencode-go/muse-ember-300k";
 
 test("index.ts: both hooks, policy import, catalog list and retry-only switchModel", () => {
   assert.match(CODE, /from "\.\/policy\.mjs"/);
@@ -119,8 +119,8 @@ test("config.json: shipped quota types and chains", () => {
   for (const key of OPENAI) {
     assert.equal(
       CONFIG.chains[key].at(-1),
-      FREE_FALLBACK,
-      `${key} must end on the free fallback`,
+      PAID_FALLBACK,
+      `${key} must end on the paid Muse Ember fallback`,
     );
   }
 });

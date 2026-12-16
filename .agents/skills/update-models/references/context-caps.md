@@ -25,25 +25,25 @@ Example — substitute the catalog models the config actually selects:
         "name": "Hy4 Flash (300k)",
         "limit": { "context": 300000 }
       },
-      "deepseek-v4.1-flash-300k": {
-        "modelID": "deepseek-v4.1-flash",
-        "name": "DeepSeek V4.1 Flash (300k)",
-        "limit": { "context": 300000 }
+      "hy4-flash-128k": {
+        "modelID": "hy4-flash",
+        "name": "Hy4 Flash (128k)",
+        "limit": { "context": 128000 }
       }
     }
   }
 }
 ```
 
-The global config selects its configured 300k alias at **300,000** for the root
-default and all agents (`plan`, `build`, `general`, `explore`). The other
-300k alias is kept selectable but no role has picked it since
-2026-12-01; its cap was raised from 250k on 2026-11-18. Since 2026-12-08 both
-device aliases are plugin-owned `*-latest` aliases (`hy-flash-latest` selected,
-`deepseek-flash-latest` selectable) that auto-forward to the newest stable
-family version; the config-declared form above remains the generic
-fixed-model mechanism and must not redeclare a plugin-owned latest alias
-(the config overlay would pin its `modelID`). Both catalog windows
+The configured root/agent alias is `hy4-flash-300k`, capped at **300,000**. It
+is deliberately declared in the global config so root and agents keep a
+resolvable model even if a plugin transform fails; `model-300k` creates the
+other `-300k` aliases for enabled `opencode-go` models above 300000 context.
+Do not redeclare those plugin-owned aliases (the config overlay would pin their
+`modelID`). The `hy-flash-300k` family rule ships disabled so the visible Hy4
+cap is the single static `hy4-flash-300k` alias, not a second row. The other
+300k family aliases (`deepseek-flash-300k`, `muse-ember-300k`) stay selectable
+and auto-forward to the newest stable family version. All catalog originals
 stay selectable uncapped in `/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
@@ -89,7 +89,10 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   picker. The config does the same thing declaratively, reloads on save, and
   keeps every alias a deliberate entry. A plugin earns its place when the rule is
   **global** — `model.limit.context = Math.min(…)` across the catalog — which
-  gives up the full-window option entirely.
+  gives up the full-window option entirely. The `model-300k` plugin is the
+  narrow exception: it creates one capped alias per large model and leaves
+  every full-window original selectable — it never clamps the catalog globally
+  (see `.agents/plugins/model-300k/README.md`).
 
 ## When, and how many
 
@@ -103,9 +106,9 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   configured 300k alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Two plugin-owned 300k
-  `*-latest` aliases exist (one used by root and all roles), plus the
-  plugin-owned `worker-300k`; a ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. Plugin-owned 300k aliases cover
+  the caps (`hy4-flash-300k` used by root and all roles, the `*-300k` family
+  aliases and `worker-300k`); a ladder of every size is clutter.
 
 ## Alternative, and verify
 

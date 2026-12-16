@@ -30,15 +30,15 @@ const plugin = (await import("../../.agents/plugins/model-fallback/index.ts"))
 
 const OPENAI = ["astra", "sol", "terra", "luna"].map((name) => ({
   providerID: "openai",
-  id: `${name}-latest-272`,
+  id: `${name}-272k`,
   enabled: true,
 }));
 const CATALOG = [
   ...OPENAI,
-  { providerID: "opencode-go", id: "deepseek-flash-latest", enabled: true },
-  { providerID: "opencode", id: "muse-ember-1.1-free-300k", enabled: true },
+  { providerID: "opencode-go", id: "deepseek-flash-300k", enabled: true },
+  { providerID: "opencode-go", id: "muse-ember-300k", enabled: true },
 ];
-const ASTRA = { providerID: "openai", id: "astra-latest-272" };
+const ASTRA = { providerID: "openai", id: "astra-272k" };
 
 function runtime(models = CATALOG, selected = ASTRA) {
   const hooks = {};
@@ -117,13 +117,13 @@ test("retry hook: same-provider pick retries transparently and never switches", 
 
   const event = { sessionID: "session-1", model: { ...ASTRA } };
   await hooks["experimental.model.resolve"](event);
-  assert.deepEqual(event.model, { providerID: "openai", id: "sol-latest-272" });
+  assert.deepEqual(event.model, { providerID: "openai", id: "sol-272k" });
   assert.deepEqual(calls.switches, []);
 });
 
 test("retry hook: unavailable candidate is skipped", async () => {
   const models = CATALOG.map((model) =>
-    model.id === "sol-latest-272" ? { ...model, enabled: false } : model,
+    model.id === "sol-272k" ? { ...model, enabled: false } : model,
   );
   const { hooks, ctx } = runtime(models);
   await plugin.setup(ctx);
@@ -134,7 +134,7 @@ test("retry hook: unavailable candidate is skipped", async () => {
 
   const event = { sessionID: "session-1", model: { ...ASTRA } };
   await hooks["experimental.model.resolve"](event);
-  assert.deepEqual(event.model, { providerID: "openai", id: "terra-latest-272" });
+  assert.deepEqual(event.model, { providerID: "openai", id: "terra-272k" });
 });
 
 test("retry hook: exhausting the OpenAI chain switches the session cross-provider", async () => {
@@ -142,7 +142,7 @@ test("retry hook: exhausting the OpenAI chain switches the session cross-provide
   await plugin.setup(ctx);
 
   for (const id of ["astra", "sol", "terra", "luna"]) {
-    const failed = quota({ providerID: "openai", id: `${id}-latest-272` });
+    const failed = quota({ providerID: "openai", id: `${id}-272k` });
     await hooks.retry(failed);
     assert.deepEqual(failed.decision, { retry: true, delay: 0 }, id);
   }
@@ -150,7 +150,7 @@ test("retry hook: exhausting the OpenAI chain switches the session cross-provide
   assert.deepEqual(calls.switches, [
     {
       sessionID: "session-1",
-      model: { providerID: "opencode-go", id: "deepseek-flash-latest" },
+      model: { providerID: "opencode-go", id: "deepseek-flash-300k" },
     },
   ]);
 });

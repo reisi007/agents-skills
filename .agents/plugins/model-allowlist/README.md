@@ -3,8 +3,9 @@
 A local OpenCode V2 plugin with three independent, config-driven jobs:
 
 1. **Allowlist policies** — one per provider, with downward-only caps.
-2. **Family latest aliases** — six stable picker aliases that forward to the
-   highest *stable numeric version* of one family in one provider's catalog.
+2. **Family latest aliases** — seven family rules (six active stable picker
+   aliases) that forward to the highest *stable numeric version* of one family
+   in one provider's catalog.
 3. **Time-aware `worker` aliases** — two aliases that follow a runtime peak
    rule.
 
@@ -28,7 +29,7 @@ plain `reload` can report a stale catalog:
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist / local and model-fallback / local
+opencode plugin list          # model-allowlist, model-300k, model-fallback / local
 ```
 
 The four versioned files are:
@@ -48,25 +49,33 @@ Keyed by `providerID`; absent provider = completely untouched. `enabled`
 non-empty means whitelist, empty means blacklist, `disabled` always wins.
 `limits` lower existing numeric `context`/`input` only — never raise or invent
 a limit. The shipped `openai` whitelist keeps exactly the four 272k aliases and
-disables every other OpenAI model (including future ones). `opencode-go` has no
-policy: its catalog models and 300k aliases stay as configured.
+disables every other OpenAI model (including future ones). There is deliberately
+**no 1M OpenAI alias or variant**: catalog models advertising 1M/500k windows are
+disabled, and the four aliases cap both `context` and `input` to 272000 even when
+their target advertises more. `opencode-go` has no policy: its catalog models
+and the automatic 300k aliases from the `model-300k` plugin stay as configured.
 
 ### `familyAliases` — stable latest aliases
 
-Six rules, keyed `"providerID/family"`:
+Seven rules, keyed `"providerID/family"`:
 
 | Key | Alias (picker ID) | Picker name | Cap |
 |---|---|---|---|
-| `openai/gpt-luna` | `luna-latest-272` | Luna latest (272k) | context/input 272000 |
-| `openai/gpt-terra` | `terra-latest-272` | Terra latest (272k) | context/input 272000 |
-| `openai/gpt-sol` | `sol-latest-272` | Sol latest (272k) | context/input 272000 |
-| `openai/gpt-astra` | `astra-latest-272` | Astra latest (272k) | context/input 272000 |
-| `opencode-go/deepseek-flash` | `deepseek-flash-latest` | DeepSeek Flash latest (300k) | context 300000 |
-| `opencode-go/hy-flash` | `hy-flash-latest` | Hy Flash latest (300k) | context 300000 |
+| `openai/gpt-luna` | `luna-272k` | Luna (272k) | context/input 272000 |
+| `openai/gpt-terra` | `terra-272k` | Terra (272k) | context/input 272000 |
+| `openai/gpt-sol` | `sol-272k` | Sol (272k) | context/input 272000 |
+| `openai/gpt-astra` | `astra-272k` | Astra (272k) | context/input 272000 |
+| `opencode-go/deepseek-flash` | `deepseek-flash-300k` | DeepSeek Flash (300k) | context 300000 |
+| `opencode-go/hy-flash` | `hy-flash-300k` | Hy Flash (300k) | context 300000 |
+| `opencode-go/muse-ember` | `muse-ember-300k` | Muse Ember (300k) | context 300000 |
 
 Each rule carries `alias`, `name`, a `versionPattern` (a regex with a named
-`version` group) and optional `limit` / `settings` overlays. The four OpenAI
-rules and this device's two Go rules carry caps; no OpenAI rule carries a
+`version` group) and optional `limit` / `settings` overlays. A rule may also
+carry `disabled: true`; the shipped `opencode-go/hy-flash` rule is disabled so
+the visible capped Hy4 alias is `hy4-flash-300k` declared in global config for
+root/agents (the family
+rule stays available by setting `disabled: false`). The four OpenAI
+rules and the three Go rules carry caps; no OpenAI rule carries a
 `settings` overlay. The OpenAI rules cap `limit.context`
 **and** `limit.input` (272000 each); the Go rules cap `limit.context` only
 (300000), so their `input` stays the target's own. `output` stays inherited
@@ -133,7 +142,7 @@ when a computed target actually changes. Setup cleanup clears the timer.
 
 OpenCode applies config-declared model overrides in a **late** model transform,
 after external plugin transforms. A plugin therefore cannot change the
-`modelID` of an alias still declared in global `opencode.jsonc`. All six
+`modelID` of an alias still declared in global `opencode.jsonc`. All active
 family aliases are created in `ctx.provider.transform` and must **not** be
 declared under `providers.*.models` in global config. The Luna/Terra aliases
 have been migrated: their fixed definitions were removed from the global
@@ -183,11 +192,13 @@ opencode api get /api/model | jq -r '
   [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 ```
 
-Expected: the four OpenAI aliases (`luna-latest-272`, `terra-latest-272`,
-`sol-latest-272`, `astra-latest-272`) all at `272000/272000`, forwarding to
+Expected: the four OpenAI aliases (`luna-272k`, `terra-272k`,
+`sol-272k`, `astra-272k`) all at `272000/272000`, forwarding to
 the highest stable `gpt-luna`/`gpt-terra`/`gpt-sol`/`gpt-astra` catalog
-version; `opencode-go/deepseek-flash-latest` and
-`opencode-go/hy-flash-latest` forwarding to the highest stable family version;
-`worker` / `worker-300k` sharing one target, distinct names, capped only on
+version; the active Go family aliases `opencode-go/deepseek-flash-300k` and
+`muse-ember-300k` forwarding to the highest stable family version, plus the
+`model-300k` per-model aliases such as `hy4-flash-300k` (`hy-flash-300k` stays
+disabled); `worker` /
+`worker-300k` sharing one target, distinct names, capped only on
 `worker-300k`. Reloads are covered by the offline unit suite (no network, no
 real waits). After any config edit: `opencode service restart`.

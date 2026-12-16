@@ -35,4 +35,4 @@ ID. They are no longer exposed as `/<id>` slash commands by the skill system
 | `update-models` | stale model list, the models refresh/reload command, reviewing or updating the configured models, a model ID about to be written into `opencode.jsonc` (twin + capability gate) |
 | `github-ci-filters` | GitHub Actions `paths`/`paths-ignore` filters; docs-only commits triggering CI; a PR stuck on a pending check (branch-protection trap) |
 | `agent-config` | global OpenCode config: `opencode.jsonc`, MCP servers, `skills` array |
-| `repo-plugins` | installing, configuring, updating and verifying repo-loaded OpenCode plugins, including time-aware worker aliases and quota fallback chains |
+| `repo-plugins` | installing, configuring, updating and verifying repo-loaded OpenCode plugins, including time-aware worker aliases, capped model aliases and quota fallback chains |

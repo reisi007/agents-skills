@@ -1,13 +1,13 @@
 {
   "policies": {
     "openai": {
-      "enabled": ["luna-latest-272", "terra-latest-272", "sol-latest-272", "astra-latest-272"],
+      "enabled": ["luna-272k", "terra-272k", "sol-272k", "astra-272k"],
       "disabled": [],
       "limits": {
-        "luna-latest-272": { "context": 272000, "input": 272000 },
-        "terra-latest-272": { "context": 272000, "input": 272000 },
-        "sol-latest-272": { "context": 272000, "input": 272000 },
-        "astra-latest-272": { "context": 272000, "input": 272000 }
+        "luna-272k": { "context": 272000, "input": 272000 },
+        "terra-272k": { "context": 272000, "input": 272000 },
+        "sol-272k": { "context": 272000, "input": 272000 },
+        "astra-272k": { "context": 272000, "input": 272000 }
       }
     }
   },
@@ -15,8 +15,8 @@
     "timezone": "UTC",
     "minutesBefore": 15,
     "targets": {
-      "offPeak": "opencode-go/deepseek-v4.1-flash",
-      "peak": "opencode-go/hy4-flash"
+      "offPeak": "opencode-go/hy4-flash",
+      "peak": "opencode-go/hy4-flash-300k"
     },
     "limit": { "context": 300000 },
     "variants": {
@@ -25,46 +25,52 @@
       "high": { "offPeak": "max", "peak": "high" }
     },
     "defaultVariant": "medium",
-    "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
-    "schedule": {}
+    "rulesUrl": "https://ocgo-pricing.all-the.rest/data/latest.json"
   },
   "familyAliases": {
     "quotaUrl": "https://ocgo-pricing.all-the.rest/data/latest.json",
     "families": {
       "openai/gpt-luna": {
-        "alias": "luna-latest-272",
-        "name": "Luna latest (272k)",
+        "alias": "luna-272k",
+        "name": "Luna (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 }
       },
       "openai/gpt-terra": {
-        "alias": "terra-latest-272",
-        "name": "Terra latest (272k)",
+        "alias": "terra-272k",
+        "name": "Terra (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-terra(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 }
       },
       "openai/gpt-sol": {
-        "alias": "sol-latest-272",
-        "name": "Sol latest (272k)",
+        "alias": "sol-272k",
+        "name": "Sol (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-sol(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 }
       },
       "openai/gpt-astra": {
-        "alias": "astra-latest-272",
-        "name": "Astra latest (272k)",
+        "alias": "astra-272k",
+        "name": "Astra (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-astra(?:-(?!healthcare(?:-|$)).*)?$",
         "limit": { "context": 272000, "input": 272000 }
       },
       "opencode-go/deepseek-flash": {
-        "alias": "deepseek-flash-latest",
-        "name": "DeepSeek Flash latest (300k)",
+        "alias": "deepseek-flash-300k",
+        "name": "DeepSeek Flash (300k)",
         "versionPattern": "^deepseek-v(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
         "limit": { "context": 300000 }
       },
       "opencode-go/hy-flash": {
-        "alias": "hy-flash-latest",
-        "name": "Hy Flash latest (300k)",
+        "alias": "hy-flash-300k",
+        "name": "Hy Flash (300k)",
+        "disabled": true,
         "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
+        "limit": { "context": 300000 }
+      },
+      "opencode-go/muse-ember": {
+        "alias": "muse-ember-300k",
+        "name": "Muse Ember (300k)",
+        "versionPattern": "^muse-ember-(?<version>\\d+(?:\\.\\d+)?)$",
         "limit": { "context": 300000 }
       }
     }
