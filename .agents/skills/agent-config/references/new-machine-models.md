@@ -28,14 +28,20 @@
   stable version of their family in the same provider's catalog.
   `hy-flash-300k` (`Hy Flash (300k)`, currently forwarding to Hy4) is the
   fixed plugin-owned 300k Hy default for root/agents — it does not follow
-  the time-aware `worker` schedule. All seven aliases must be plugin-owned:
+  the time-aware `worker` schedule. All seven aliases are plugin-owned:
   global config may reference plugin-owned alias IDs as `model` strings,
   but must not define them under `providers.*.models`, or its late overlay
   pins their `modelID`. Root `model` and every `agents.<role>.model`
   assignments stay unchanged by this plugin.
 - Load `.agents/plugins/model-300k/` by absolute path in the same `plugins`
-  array: it creates one `-300k` alias per enabled `opencode-go` model above
-  300000 context (free included), with version-free labels; see that README.
+  array: it creates one `-300k` alias per enabled `opencode-go` and `opencode`
+  model above 300000 context (free included), with version-free labels,
+  including per-model rows such as `opencode/muse-ember-1.1-free-300k` (and a
+  static `hy4-flash-300k` when no family alias covers that target; the active
+  `hy-flash-300k` family alias suppresses that duplicate, while dynamic
+  `worker-300k` does not count as coverage). All `-300k` aliases are
+  plugin-owned and never declared manually under `providers.*.models`; see that
+  README.
 - Load `.agents/plugins/model-fallback/` by absolute path in the same `plugins`
   array, without copying. Quota/budget errors retry the next chain entry.
   Routable same-provider hops are transparent; cross-provider or unroutable

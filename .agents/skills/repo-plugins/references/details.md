@@ -37,7 +37,10 @@ run `opencode service restart` — a plain `reload` can report a stale catalog.
   must not define it (or any plugin-owned alias) under
   `providers.*.models`; `model-300k` dedupe skips a duplicate direct
   `hy4-flash-300k` alias because `hy-flash-300k` already covers `hy4-flash`
-  by target ID.
+  by target ID. The dynamic `worker-300k` is not counted as coverage (its
+  target changes with peak rules), so a static `hy4-flash-300k` is still
+  created when no family alias covers `hy4-flash`; all `-300k` aliases are
+  plugin-owned and never declared manually in global config.
 - The plugin-owned family aliases are in `familyAliases` (see below), not in
   global config; keep them in the OpenAI policy's `enabled` list so they stay
   selectable.
@@ -134,10 +137,11 @@ timer. `model-allowlist` performs no session model switching and never calls
 
 `.agents/plugins/model-300k/` is a repo-loaded plugin (four files:
 `index.ts`, `policy.mjs`, `config.json`, `README.md`). Its `config.json` holds
-`providerID` (`opencode-go`), `contextCap` (`300000`), `aliasSuffix` (`-300k`),
-`nameSuffix` (` (300k)`). For every non-disabled model of that provider with a
-numeric `limit.context > contextCap` and `id === modelID` (never an alias of an
-alias), the provider transform writes an alias that copies the source definition,
+`providerIDs` (`opencode-go` and `opencode`), `contextCap` (`300000`),
+`aliasSuffix` (`-300k`), `nameSuffix` (` (300k)`). For every non-disabled model
+of each configured provider with a numeric `limit.context > contextCap` and
+`id === modelID` (never an alias of an alias), the provider transform writes
+one alias per model that copies the source definition,
 sets `modelID` to the source, `name` to
 `sanitizeName(source.name ?? source.modelID ?? source.id) + nameSuffix`,
 `limit` to `{ ...source.limit, context: contextCap }` and `enabled: true`. Free
@@ -156,7 +160,7 @@ without duplication. The ID is read only for that marker, never used as a
 label.
 
 Label normalization is display-only and covers every enabled real catalog
-original (`id === modelID`) of `labelProviderIDs` (`opencode-go` and `opencode`):
+original (`id === modelID`) of the configured `providerIDs` (`opencode-go` and `opencode`):
 its name becomes `<sanitized name> (<actual context window>)`, e.g.
 `DeepSeek Flash (1M)` for a `1000000` context, `SubQ Savant Free (4M)`,
 `MiMo-Flash Free (200k)`. The formatter emits exact multiples of
@@ -166,18 +170,23 @@ strips a trailing ` (…k)` / ` (…M)` marker, so replaying the transform is
 idempotent; aliases, disabled models, IDs, limits, costs and role assignments
 are untouched.
 
-Two dedupe rules avoid duplicate picker rows: skip when the generated alias ID
-already exists among the provider's models, and skip when a capped alias of
-that provider (`id !== modelID`, `aliasSuffix`, `limit.context <= contextCap`)
-already forwards to the same source model. Coverage is by target ID, never by
-display-name string, so the label is not authored twice. The latter rule
-suppresses a second row for `deepseek-v4.1-flash`, already covered by family
-alias `deepseek-flash-300k`, and for `hy4-flash`, already covered by the
-enabled family alias `hy-flash-300k` — so no duplicate direct
-`hy4-flash-300k` alias is planned. The root/agent 300k Hy default is that
-plugin-owned `hy-flash-300k` alias; global config may reference it as a
-`model` string but must not define it under `providers.*.models`.
-Register this plugin after `model-allowlist` so its dedupe sees those aliases.
+Two dedupe rules apply per provider and avoid duplicate picker rows: skip
+when the generated alias ID already exists among that provider's models, and
+skip when a capped alias of that provider (`id !== modelID`, `aliasSuffix`,
+`limit.context <= contextCap`) already forwards to the same source model.
+Coverage is by target ID within the provider, never by display-name string,
+so the label is not authored twice, and a capped alias in one provider never
+suppresses a same-ID model in the other. The latter rule suppresses a second
+row for `deepseek-v4.1-flash`, already covered by family alias
+`deepseek-flash-300k`, and for `hy4-flash`, already covered by the active
+family alias `hy-flash-300k` — so no duplicate direct `hy4-flash-300k` alias
+is planned. The root/agent 300k Hy default is that plugin-owned
+`hy-flash-300k` alias; global config may reference it as a `model` string but
+must not define it (or any `-300k` alias) under `providers.*.models`. The
+dynamic `worker-300k` alias is not counted as coverage because its target
+changes with peak rules, so a static `hy4-flash-300k` is still generated when
+no family alias covers its target. Register this plugin after
+`model-allowlist` so its dedupe sees those aliases.
 Replays are idempotent because aliases this plugin creates are excluded.
 The plugin uses only `ctx.provider.transform` — no fetch, timers, model
 transform or `session.switchModel`. Verify with
@@ -309,8 +318,10 @@ under `opencode-go` the active `deepseek-flash-300k` / `hy-flash-300k` /
 `muse-ember-300k` family aliases pointing at the top stable family version,
 capped at `300000` context (`input` inherited; `hy-flash-300k` currently
 forwards to Hy4 and is the fixed plugin-owned 300k default), and the
-per-model `-300k` aliases such as `subq-savant-1.4-free-300k` (no duplicate
-direct `hy4-flash-300k` row). Global config may reference
+per-model `-300k` aliases across both providers such as
+`opencode-go/subq-savant-1.4-free-300k` and
+`opencode/muse-ember-1.1-free-300k` (no duplicate direct `hy4-flash-300k` row
+while `hy-flash-300k` covers `hy4-flash`). Global config may reference
 `opencode-go/hy-flash-300k` but must not define it under
 `providers.*.models`. The second shows both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule

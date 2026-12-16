@@ -1,10 +1,10 @@
 # model-300k — automatic capped aliases for large models
 
 A local OpenCode V2 plugin that creates one picker alias for every enabled
-model of one provider whose context window exceeds a configured cap, and
-normalizes picker labels of the configured providers (`opencode-go` and
-`opencode`). The shipped config targets `opencode-go` with a `300000` context
-cap; alias IDs get `-300k` and labels get ` (300k)`. Free models are included.
+model of each configured provider (`opencode-go` and `opencode`) whose context
+window exceeds a configured cap, and normalizes picker labels of those same
+providers. The shipped config uses a `300000` context cap; alias IDs get
+`-300k` and labels get ` (300k)`. Free models are included.
 
 `config.json` here is the source of truth. The plugin is loaded from the
 versioned repo; `git pull` updates code and config together.
@@ -14,7 +14,7 @@ versioned repo; `git pull` updates code and config together.
 ```text
 index.ts     ← plugin wiring (provider transform only)
 policy.mjs   ← pure planner/editor (node --test)
-config.json  ← providerID, contextCap, suffixes (edit this)
+config.json  ← providerIDs, contextCap, suffixes (edit this)
 README.md    ← this file
 ```
 
@@ -22,15 +22,16 @@ README.md    ← this file
 
 | Field | Value | Meaning |
 |---|---|---|
-| `providerID` | `opencode-go` | Only this provider's models get aliases |
+| `providerIDs` | `["opencode-go", "opencode"]` | Each listed provider's models get capped aliases and normalized labels |
 | `contextCap` | `300000` | Strict threshold: `limit.context` must be greater |
 | `aliasSuffix` | `-300k` | Appended to the source model ID (once) |
 | `nameSuffix` | ` (300k)` | Appended to the sanitized picker name |
-| `labelProviderIDs` | `["opencode-go", "opencode"]` | Providers whose catalog-original labels get normalized |
 
 ## How aliases are built
 
-A source model must not be explicitly disabled, belong to `providerID`, be a real catalog model
+Every enabled model of each configured provider gets at most one capped
+alias. A source model must not be explicitly disabled, belong to a provider
+listed in `providerIDs`, be a real catalog model
 (`id === modelID`, never an alias of an alias) and have a numeric
 `limit.context > contextCap`. The alias copies the source definition and sets
 `modelID` to the source, `name` to
@@ -54,7 +55,7 @@ as a label itself. The marker is never duplicated.
 ## Label normalization
 
 Every enabled real catalog original (`id === modelID`) of a provider listed in
-`labelProviderIDs` gets a display-only label
+`providerIDs` gets a display-only label
 `<sanitized name> (<actual context window>)`: `DeepSeek V4.1 Flash 1214` with a
 `1000000` context becomes `DeepSeek Flash (1M)`, `SubQ Savant 1.4 Free 1017`
 with `4194304` becomes `SubQ Savant Free (4M)`, `MiMo-V2.6-Flash Free` with
@@ -67,8 +68,11 @@ forwarding, costs and role assignments are never touched.
 
 ## Dedupe rules (no duplicate picker rows)
 
-1. No alias when its generated ID already exists among the provider's models.
-2. No alias when another capped alias of the same provider already forwards
+Both dedupe rules apply per provider: an alias in `opencode-go` never
+suppresses an alias for a same-ID model in `opencode`, or vice versa.
+
+1. No alias when its generated ID already exists among that provider's models.
+2. No alias when another capped alias of that same provider already forwards
    to the same model. Coverage is checked by target model ID, not by display
    name, so no label is authored in two places. This suppresses a second row
    for `deepseek-v4.1-flash`, whose model-allowlist family alias
@@ -79,8 +83,16 @@ forwarding, costs and role assignments are never touched.
 The root/agent 300k Hy default is the plugin-owned `hy-flash-300k` family
 alias from `model-allowlist`. Global config may reference
 `opencode-go/hy-flash-300k` as a `model` string, but must not define it (or
-any plugin-owned alias) under `providers.*.models`. Register `model-300k`
-after `model-allowlist` so its dedupe sees the family aliases.
+any plugin-owned alias) under `providers.*.models`.
+
+The dynamic `worker-300k` alias is not counted as coverage: its target changes
+with peak rules, so when no static alias covers a target such as `hy4-flash`,
+`model-300k` still creates the static `hy4-flash-300k`. The active family
+alias `hy-flash-300k` does cover `hy4-flash` by target ID, so in that case the
+duplicate direct `hy4-flash-300k` row is suppressed. All `-300k` aliases are
+plugin-owned and must never be declared manually in the global config.
+Register this plugin after `model-allowlist` so its per-provider dedupe sees
+the family aliases.
 
 Replaying the transform is idempotent: aliases created by this plugin are
 themselves excluded by those rules.
@@ -108,12 +120,14 @@ opencode plugin list          # model-300k / local must appear
 ```sh
 node --test tests/model-300k/*.test.mjs
 opencode api get /api/model | jq -r '
-  .data[] | select(.providerID == "opencode-go" and .enabled == true) |
-  [.id, .name, .modelID, (.limit.context|tostring)] | @tsv'
+  .data[] |
+  select((.providerID == "opencode-go" or .providerID == "opencode") and .enabled == true) |
+  [.providerID, .id, .name, .modelID, (.limit.context|tostring)] | @tsv'
 ```
 
-Expected: one `-300k` row per enabled Go model above 300000 context, each at
-`300000`, with version-free labels and no duplicate picker names. Enabled
+Expected: one `-300k` row per enabled model above 300000 context of each
+configured provider (`opencode-go` and `opencode`), each at `300000`, with
+version-free labels and no duplicate picker names. Enabled
 catalog originals of `opencode-go` and `opencode` carry normalized labels with
 their real window (`DeepSeek Flash (1M)`, `SubQ Savant Free (4M)`,
 `MiMo-Flash Free (200k)`, `Big Pickle (200k)`); aliases keep their own labels.

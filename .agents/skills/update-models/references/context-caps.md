@@ -12,9 +12,12 @@ the cost doubles.
 
 ## Mechanism
 
-Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
+Declare a manual alias: same catalog `modelID`, new key, only `limit.context`
+lower. The shipped `-300k` aliases are plugin-owned and must not be declared
+in global config.
 
-Example — substitute the catalog models the config actually selects:
+Example — illustrative non-300k custom cap (substitute the catalog model and
+cap you actually configure):
 
 A manually declared alias (not plugin-owned) looks like:
 
@@ -39,12 +42,15 @@ default — it does not follow the time-aware `worker` schedule. Global config
 may reference `opencode-go/hy-flash-300k` as a `model` string, but must not
 define it (or any plugin-owned alias) under `providers.*.models` — the late
 config overlay would pin its `modelID`. `model-300k` creates the other
-`-300k` aliases for enabled `opencode-go` models above 300000 context and
-its target-ID dedupe skips a duplicate direct `hy4-flash-300k` alias
-because `hy-flash-300k` already covers `hy4-flash`. The other 300k family
-aliases (`deepseek-flash-300k`, `muse-ember-300k`) stay selectable and
-auto-forward to the newest stable family version. All catalog originals
-stay selectable uncapped in `/models`.
+`-300k` aliases for enabled `opencode-go` and `opencode` models above 300000
+context, such as `opencode/muse-ember-1.1-free-300k`; all shipped `-300k`
+aliases are plugin-owned. Its target-ID dedupe skips a duplicate direct
+`hy4-flash-300k` alias because the family alias `hy-flash-300k` already covers
+`hy4-flash` (the dynamic `worker-300k` is not counted as coverage, so a
+static `hy4-flash-300k` is still created when no family alias covers that
+target). The other 300k family aliases (`deepseek-flash-300k`,
+`muse-ember-300k`) stay selectable and auto-forward to the newest stable
+family version. All catalog originals stay selectable uncapped in `/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
 `capabilities`, `cost`, `variants`, `compatibility`, `family`, `package` and every
@@ -113,8 +119,11 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
 - Naming: `<model-id>-<cap>k`, `(…k)` in `name`. `hy-flash-300k` (used by root
   and all roles) is the plugin-owned family alias capped at 300000 — global
   config may reference `opencode-go/hy-flash-300k` but must not define it
-  under `providers.*.models`; the other plugin-owned caps are the `*-300k`
-  family aliases and `worker-300k`. A ladder of every size is clutter.
+  under `providers.*.models`; the other plugin-owned caps are the other
+  `*-300k` family aliases, the per-model `-300k` aliases from `model-300k`
+  (both `opencode-go` and `opencode`, e.g. `opencode/muse-ember-1.1-free-300k`),
+  and `worker-300k`; none are declared manually in global config. A ladder of
+  every size is clutter.
 
 ## Alternative, and verify
 

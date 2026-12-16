@@ -1,7 +1,8 @@
 // Pure policy for the repo-loaded model-300k plugin. No OpenCode imports and
 // no side effects: unit-testable with `node --test`. The goal is one capped
-// picker alias per enabled source model whose context window exceeds the
-// configured cap, with a clean (unversioned) display label.
+// picker alias per enabled source model of each configured provider whose
+// context window exceeds the configured cap, with a clean (unversioned)
+// display label.
 //
 // Every decision comes from config.json; every editor body only calls the
 // editor passed in, so transforms stay replayable and testable offline.
@@ -47,48 +48,67 @@ export function aliasIDFor(modelID, suffix) {
   return `${modelID}${suffix}`
 }
 
-// Plan the aliases. A source model must be enabled, belong to the configured
+// Plan the aliases. A source model must be enabled, belong to a configured
 // provider, be a real catalog model (`id === modelID`, never an alias of an
-// alias) and have a numeric context strictly above the cap. Two dedupe rules
-// avoid duplicate picker rows: the generated ID must not
-// already exist, and no capped alias may already forward to the same source
-// model. Coverage is by target, never by display-name string.
+// alias) and have a numeric context strictly above the cap. Two per-provider
+// dedupe rules avoid duplicate picker rows: the generated ID must not
+// already exist in that provider, and no capped alias of that provider may
+// already forward to the same source model. Coverage is by target within a
+// provider, never by display-name string.
 export function planCappedAliases(models, config) {
   const cap = config.contextCap
   const suffix = config.aliasSuffix ?? ""
   const nameSuffix = config.nameSuffix ?? ""
   if (typeof cap !== "number" || !Number.isFinite(cap)) return []
+  const providerIDs = new Set(config.providerIDs ?? [])
+  if (providerIDs.size === 0) return []
 
-  const providerModels = models.filter((m) => m && m.providerID === config.providerID)
-  const existingIDs = new Set(providerModels.map((m) => m.id))
-  // One capped alias per SOURCE model: an existing capped alias that already
-  // forwards to the same model covers it. This avoids a second source of
-  // truth for picker names (no name-string comparison across plugins).
-  const coveredModels = new Set(
-    providerModels
-      .filter(
-        (m) =>
-          m.id !== m.modelID &&
-          suffix !== "" && typeof m.id === "string" && m.id.endsWith(suffix) &&
-          typeof m.limit?.context === "number" && m.limit.context <= cap,
-      )
-      .map((m) => m.modelID),
-  )
+  const modelsByProvider = new Map([...providerIDs].map((providerID) => [providerID, []]))
+  for (const m of models) {
+    if (m && providerIDs.has(m.providerID)) modelsByProvider.get(m.providerID).push(m)
+  }
+  const existingIDs = new Map()
+  // One capped alias per SOURCE model per provider: an existing capped alias
+  // that already forwards to the same model in the same provider covers it.
+  // This avoids a second source of truth for picker names (no name-string
+  // comparison across plugins). Dedupe is per provider, so an alias in one
+  // provider never suppresses a same-ID model in another provider. The
+  // generic dynamic `worker-300k` alias (its target changes with peak rules)
+  // is not a static per-model cap alias and must not suppress one such as
+  // `hy4-flash-300k`.
+  const coveredModels = new Map()
+  for (const [providerID, providerModels] of modelsByProvider) {
+    existingIDs.set(providerID, new Set(providerModels.map((m) => m.id)))
+    coveredModels.set(
+      providerID,
+      new Set(
+        providerModels
+          .filter(
+            (m) =>
+              m.id !== m.modelID &&
+              m.id !== "worker-300k" &&
+              suffix !== "" && typeof m.id === "string" && m.id.endsWith(suffix) &&
+              typeof m.limit?.context === "number" && m.limit.context <= cap,
+          )
+          .map((m) => m.modelID),
+      ),
+    )
+  }
   const nameFor = (m) =>
     `${sanitizeName(m.name ?? m.modelID ?? m.id, m.id ?? m.modelID)}${nameSuffix}`
   const plans = []
 
   for (const base of models) {
-    if (!base || base.providerID !== config.providerID) continue
+    if (!base || !providerIDs.has(base.providerID)) continue
     if (base.enabled === false) continue
     if (base.id !== base.modelID) continue
     const context = base.limit?.context
     if (typeof context !== "number" || !Number.isFinite(context) || context <= cap) continue
     const aliasID = aliasIDFor(base.id, suffix)
-    if (aliasID === undefined || existingIDs.has(aliasID)) continue
+    if (aliasID === undefined || existingIDs.get(base.providerID).has(aliasID)) continue
 
     const name = nameFor(base)
-    if (coveredModels.has(base.id)) continue
+    if (coveredModels.get(base.providerID).has(base.id)) continue
 
     plans.push({
       providerID: base.providerID,
@@ -133,12 +153,12 @@ function readProviderModels(editor) {
 // context are untouched. Planner output equals the current name once applied,
 // so replay is idempotent.
 export function planLabelRenames(models, config) {
-  const providers = new Set(config.labelProviderIDs ?? [])
-  if (providers.size === 0) return []
+  const providerIDs = new Set(config.providerIDs ?? [])
+  if (providerIDs.size === 0) return []
   const plans = []
   for (const model of models) {
     if (!model) continue
-    if (!providers.has(model.providerID)) continue
+    if (!providerIDs.has(model.providerID)) continue
     if (model.enabled === false) continue
     if (model.id !== model.modelID) continue
     const window = formatWindow(model.limit?.context)
