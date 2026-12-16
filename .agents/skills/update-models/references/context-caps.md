@@ -27,7 +27,7 @@ A manually declared alias (not plugin-owned) looks like:
     "models": {
       "hy4-flash-128k": {
         "modelID": "hy4-flash",
-        "name": "Hy4 Flash (128k)",
+        "name": "Hy Flash (128k)",
         "limit": { "context": 128000 }
       }
     }
@@ -50,7 +50,10 @@ aliases are plugin-owned. Its target-ID dedupe skips a duplicate direct
 static `hy4-flash-300k` is still created when no family alias covers that
 target). The other 300k family aliases (`deepseek-flash-300k`,
 `muse-ember-300k`) stay selectable and auto-forward to the newest stable
-family version. All catalog originals stay selectable uncapped in `/models`.
+family version. The selected latest concrete model stays selectable uncapped
+in `/models`; strictly older, prerelease and deprecated versions in configured
+families are hidden once the current latest stable target resolves
+unambiguously.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
 `capabilities`, `cost`, `variants`, `compatibility`, `family`, `package` and every

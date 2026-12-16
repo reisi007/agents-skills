@@ -39,11 +39,15 @@ listed in `providerIDs`, be a real catalog model
 `limit` to `{ ...source.limit, context: contextCap }` (other limits preserved)
 and `enabled: true`.
 
-`sanitizeName` removes case-insensitive word `latest`, dotted version tokens
-with an optional V prefix (`V4.1`, `1.4`, `V2.6`) and standalone 3–4 digit
-release stamps (`1214`, `1017`), then collapses repeats and trims. Plain family
-markers without a dot (`Hy4`) survive: `DeepSeek V4.1 Flash 1214` becomes
-`DeepSeek Flash`, so the alias label is `DeepSeek Flash (300k)`.
+`sanitizeName` removes case-insensitive word `latest`, dotted and standalone
+version tokens (`V4.1`, `1.4`, `V4`, `GPT-5`), release stamps (`1214`, `1017`),
+and compact embedded markers on tokens with at least two leading letters
+(`Hy4` → `Hy`), then collapses repeats and trims.
+Single-letter identity names such as `o3` (and `o3-mini`) are deliberately
+preserved instead of being stripped. Tier/safety markers (`Free`, `Contributor`)
+and special alias names (`Worker`) are protected. `DeepSeek V4.1 Flash 1214`
+becomes `DeepSeek Flash`, so the alias label is `DeepSeek Flash (300k)`;
+`Hy4 Flash` becomes `Hy Flash`, so its label is `Hy Flash (300k)`.
 
 `Contributor` is a protected marker: it signals training on contributor data
 and is never removed. If the catalog name drops it but the model ID carries it
@@ -62,9 +66,14 @@ with `4194304` becomes `SubQ Savant Free (4M)`, `MiMo-V2.6-Flash Free` with
 `200000` becomes `MiMo-Flash Free (200k)`, and `Big Pickle` with `200000`
 becomes `Big Pickle (200k)`. The window formatter uses exact multiples of
 `1048576`/`1000000` (`M`) or `1000` (`k`), otherwise rounds to the nearest `k`.
-`sanitizeName` strips a trailing ` (…k)` / ` (…M)` marker so replaying is
-idempotent. Aliases (`id !== modelID`), disabled models, model IDs, limits,
-forwarding, costs and role assignments are never touched.
+`sanitizeName` strips a trailing ` (…k)` / ` (…M)` marker only so the original's
+actual window can be re-appended idempotently; alias labels keep their context
+variant meaning (`Hy Flash (300k)`, `Worker (300k)`). Aliases
+(`id !== modelID`), disabled models, model IDs, limits, forwarding, costs and
+role assignments are never touched. This also keeps hidden older concrete
+models (disabled by `model-allowlist` when a family advances or a prerelease is
+available) from generating a stale capped alias; the enabled latest target
+keeps its family/capped alias.
 
 ## Dedupe rules (no duplicate picker rows)
 
@@ -129,5 +138,7 @@ Expected: one `-300k` row per enabled model above 300000 context of each
 configured provider (`opencode-go` and `opencode`), each at `300000`, with
 version-free labels and no duplicate picker names. Enabled
 catalog originals of `opencode-go` and `opencode` carry normalized labels with
-their real window (`DeepSeek Flash (1M)`, `SubQ Savant Free (4M)`,
-`MiMo-Flash Free (200k)`, `Big Pickle (200k)`); aliases keep their own labels.
+their real window (`DeepSeek Flash (1M)`, `Hy Flash (1M)`, `SubQ Savant Free
+(4M)`, `MiMo-Flash Free (200k)`, `Big Pickle (200k)`); aliases keep their own
+labels, including `(300k)` variants. Hidden older, prerelease and deprecated
+concrete versions get no capped alias row.

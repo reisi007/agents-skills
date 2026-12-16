@@ -22,17 +22,20 @@ function withContributorMarker(name, id) {
   return name ? `${name} Contributor` : "Contributor"
 }
 
-// Drop the visible version/release noise from a model label. Word `latest`,
-// dotted versions with an optional V prefix and standalone 3-4 digit release
-// stamps go; plain family markers such as `Hy4` (no dot) survive. `Contributor`
-// is preserved verbatim and restored from the ID when the catalog name omits
-// it. The optional `id` is only read for that marker, never shown itself.
+// Drop visible version/release noise: `latest`, dotted or standalone numeric
+// versions (`V4.1`, `GPT-5`), release stamps and compact family tokens (`Hy4`).
+// One-letter identity names such as `o3` survive because their digit is attached.
+// Tier/safety words and `Worker` are protected. `Contributor` is preserved and
+// restored from the ID when the catalog name omits it; the ID is never shown.
 export function sanitizeName(name, id) {
   if (typeof name !== "string") return ""
   return withContributorMarker(name, id)
     .replace(/\blatest\b/gi, " ")
     .replace(/\bv?\d+(?:\.\d+)+\b/gi, " ")
-    .replace(/\b\d{3,4}\b/g, " ")
+    .replace(/\b[vV]?\d+\b/g, " ")
+    .replace(/\b([A-Za-z]{2,})\d+\b/g, (token, word) =>
+      /^(?:free|contributor|worker)$/i.test(word) ? token : word)
+    .replace(/\bhy\s+flash\b/gi, "Hy Flash")
     .replace(/\s*\(\d+(?:\.\d+)?[kM]\)\s*$/i, " ")
     .replace(/\s+/g, " ")
     .replace(/\s*-\s*/g, "-")

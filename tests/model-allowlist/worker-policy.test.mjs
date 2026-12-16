@@ -499,6 +499,21 @@ test("applyWorkerAliases replays both aliases after a target change", () => {
   assert.deepEqual(editor.removals, []);
 });
 
+test("applyWorkerAliases keeps both aliases enabled when the target is hidden", () => {
+  const hiddenCatalog = [{ ...CATALOG[0], enabled: false }, CATALOG[1]];
+  const editor = fakeProviderEditor(hiddenCatalog);
+  applyWorkerAliases(editor, NO_RULE_CONFIG, TARGET);
+  for (const alias of [WORKER_ALIAS, WORKER_CAPPED_ALIAS]) {
+    const draft = editor.get(alias);
+    assert.equal(draft.enabled, true, alias);
+    assert.equal(draft.modelID, "acme-v9-flash", alias);
+    assert.equal(draft.id, alias);
+  }
+  assert.equal(editor.get(WORKER_ALIAS).limit.context, 1000000);
+  assert.equal(editor.get(WORKER_CAPPED_ALIAS).limit.context, 300000);
+  assert.deepEqual(editor.get(WORKER_ALIAS).capabilities, { reasoning: true });
+});
+
 test("applyWorkerAliases resolves an alias target one hop to inherit real metadata", () => {
   const editor = fakeProviderEditor(CATALOG);
   editor.models.update("synthetic", "capped-alias", (draft) => {

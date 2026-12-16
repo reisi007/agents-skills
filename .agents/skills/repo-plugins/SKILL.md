@@ -81,9 +81,11 @@ README.
 `.agents/plugins/model-300k/` creates one picker alias for every non-disabled
 model of each configured provider (`opencode-go` and `opencode`) whose
 `limit.context` is above the `300000` cap in its `config.json`. Alias IDs get
-`-300k`; labels get ` (300k)` after word `latest`, dotted versions (`V4.1`,
-`1.4`) and 3–4 digit release stamps (`1214`) are stripped — plain family
-markers such as `Hy4` survive. Free models are included. Two dedupe rules
+`-300k`; labels get ` (300k)` after stripping word `latest`, dotted and
+standalone versions (`V4.1`, `GPT-5`), release stamps (`1214`) and compact
+family markers (`Hy4`). One-letter identity names such as `o3`, Free and
+Contributor tiers, and the special Worker aliases are preserved. Free models
+are included. Two dedupe rules
 apply per provider: no alias when its ID already exists in that provider, and
 no alias when another static capped alias of the same provider already
 forwards to the same target model ID (e.g. model-allowlist's
