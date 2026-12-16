@@ -6,12 +6,29 @@
 // Every decision comes from config.json; every editor body only calls the
 // editor passed in, so transforms stay replayable and testable offline.
 
+// `Contributor` in a name or ID is a strong training-data signal: it must stay
+// visible in the picker. Keep it explicit instead of relying on no cleanup
+// rule happening to match it.
+const CONTRIBUTOR = /\bcontributor\b/i
+
+// Some catalog names drop the marker while the model ID still carries it
+// (e.g. `iceman-contributor-free` shows up as `Iceman Free`). Restore it
+// before the tier word so `Free` stays last.
+function withContributorMarker(name, id) {
+  if (CONTRIBUTOR.test(name)) return name
+  if (typeof id !== "string" || !CONTRIBUTOR.test(id)) return name
+  if (/\bfree\b/i.test(name)) return name.replace(/\bfree\b/i, "Contributor Free")
+  return name ? `${name} Contributor` : "Contributor"
+}
+
 // Drop the visible version/release noise from a model label. Word `latest`,
 // dotted versions with an optional V prefix and standalone 3-4 digit release
-// stamps go; plain family markers such as `Hy4` (no dot) survive.
-export function sanitizeName(name) {
+// stamps go; plain family markers such as `Hy4` (no dot) survive. `Contributor`
+// is preserved verbatim and restored from the ID when the catalog name omits
+// it. The optional `id` is only read for that marker, never shown itself.
+export function sanitizeName(name, id) {
   if (typeof name !== "string") return ""
-  return name
+  return withContributorMarker(name, id)
     .replace(/\blatest\b/gi, " ")
     .replace(/\bv?\d+(?:\.\d+)+\b/gi, " ")
     .replace(/\b\d{3,4}\b/g, " ")
@@ -57,7 +74,8 @@ export function planCappedAliases(models, config) {
       )
       .map((m) => m.modelID),
   )
-  const nameFor = (m) => `${sanitizeName(m.name ?? m.modelID ?? m.id)}${nameSuffix}`
+  const nameFor = (m) =>
+    `${sanitizeName(m.name ?? m.modelID ?? m.id, m.id ?? m.modelID)}${nameSuffix}`
   const plans = []
 
   for (const base of models) {
@@ -125,7 +143,10 @@ export function planLabelRenames(models, config) {
     if (model.id !== model.modelID) continue
     const window = formatWindow(model.limit?.context)
     if (window === undefined) continue
-    const base = sanitizeName(model.name ?? model.modelID ?? model.id)
+    const base = sanitizeName(
+      model.name ?? model.modelID ?? model.id,
+      model.id ?? model.modelID,
+    )
     if (!base) continue
     const name = `${base} (${window})`
     if (name === model.name) continue
