@@ -83,9 +83,12 @@ stripped — plain family markers such as `Hy4` survive. Free models are
 included. Two dedupe rules prevent duplicate-looking rows: no alias when its
 ID already exists, and no alias when another capped alias of the same provider
 already forwards to the same target model ID (e.g. model-allowlist's
-`deepseek-flash-300k` covering `deepseek-v4.1-flash`). The plugin only touches
-`ctx.provider.transform`: no fetch, timer, model transform or session switch.
-Detail: `.agents/plugins/model-300k/README.md`.
+`deepseek-flash-300k` covering `deepseek-v4.1-flash`). Uncapped catalog
+originals of `opencode-go` and `opencode` also get display-only
+`<sanitized name> (<window>)` labels (e.g. `DeepSeek Flash (1M)`,
+`MiMo-Flash Free (200k)`); no model ID or limit changes. The plugin only
+touches `ctx.provider.transform`: no fetch, timer, model transform or session
+switch. Detail: `.agents/plugins/model-300k/README.md`.
 
 ## Time-aware worker aliases
 

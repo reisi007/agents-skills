@@ -15,7 +15,9 @@ export function sanitizeName(name) {
     .replace(/\blatest\b/gi, " ")
     .replace(/\bv?\d+(?:\.\d+)+\b/gi, " ")
     .replace(/\b\d{3,4}\b/g, " ")
+    .replace(/\s*\(\d+(?:\.\d+)?[kM]\)\s*$/i, " ")
     .replace(/\s+/g, " ")
+    .replace(/\s*-\s*/g, "-")
     .replace(/-{2,}/g, "-")
     .replace(/^[\s-]+|[\s-]+$/g, "")
     .trim()
@@ -81,12 +83,21 @@ export function planCappedAliases(models, config) {
   return plans
 }
 
-// Build the models array from the provider records, then write every planned
-// alias. The alias copies the source catalog definition (capabilities, cost,
-// variants, other limits) and only overlays forwarding ID, clean name, the
-// capped limit and enabled state. Replaying the transform is idempotent:
-// created aliases are themselves excluded by the two dedupe rules.
-export function applyCappedAliases(editor, config) {
+// Human-readable context window suffix: 1048576 -> "1M", 4194304 -> "4M",
+// 300000 -> "300k", 262144 -> "262k", 999 -> "999"; non-positive/non-number
+// input has no marker.
+export function formatWindow(context) {
+  if (typeof context !== "number" || !Number.isFinite(context) || context <= 0)
+    return undefined
+  if (context < 1000) return String(context)
+  if (context % 1048576 === 0) return `${context / 1048576}M`
+  if (context % 1000000 === 0) return `${context / 1000000}M`
+  if (context % 1000 === 0) return `${context / 1000}k`
+  return `${Math.round(context / 1000)}k`
+}
+
+// Flatten the provider records into one models array tagged with providerID.
+function readProviderModels(editor) {
   const models = []
   for (const record of editor.list()) {
     if (!record?.models) continue
@@ -95,6 +106,51 @@ export function applyCappedAliases(editor, config) {
       models.push({ ...model, providerID })
     }
   }
+  return models
+}
+
+// Plan display-only label normalization for enabled real catalog originals of
+// the configured providers: `<sanitized name> (<actual context window>)`.
+// Aliases (id !== modelID), disabled models and models without a numeric
+// context are untouched. Planner output equals the current name once applied,
+// so replay is idempotent.
+export function planLabelRenames(models, config) {
+  const providers = new Set(config.labelProviderIDs ?? [])
+  if (providers.size === 0) return []
+  const plans = []
+  for (const model of models) {
+    if (!model) continue
+    if (!providers.has(model.providerID)) continue
+    if (model.enabled === false) continue
+    if (model.id !== model.modelID) continue
+    const window = formatWindow(model.limit?.context)
+    if (window === undefined) continue
+    const base = sanitizeName(model.name ?? model.modelID ?? model.id)
+    if (!base) continue
+    const name = `${base} (${window})`
+    if (name === model.name) continue
+    plans.push({ providerID: model.providerID, id: model.id, name })
+  }
+  return plans
+}
+
+export function applyLabelRenames(editor, config) {
+  const plans = planLabelRenames(readProviderModels(editor), config)
+  for (const plan of plans) {
+    editor.models.update(plan.providerID, plan.id, (draft) => {
+      draft.name = plan.name
+    })
+  }
+  return plans
+}
+
+// Build the models array from the provider records, then write every planned
+// alias. The alias copies the source catalog definition (capabilities, cost,
+// variants, other limits) and only overlays forwarding ID, clean name, the
+// capped limit and enabled state. Replaying the transform is idempotent:
+// created aliases are themselves excluded by the two dedupe rules.
+export function applyCappedAliases(editor, config) {
+  const models = readProviderModels(editor)
   const plans = planCappedAliases(models, config)
   for (const plan of plans) {
     const base = editor.get(plan.providerID)?.models?.get(plan.modelID)

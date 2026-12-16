@@ -1,9 +1,10 @@
 # model-300k — automatic capped aliases for large models
 
 A local OpenCode V2 plugin that creates one picker alias for every enabled
-model of one provider whose context window exceeds a configured cap. The
-shipped config targets `opencode-go` with a `300000` context cap; alias IDs get
-`-300k` and labels get ` (300k)`. Free models are included.
+model of one provider whose context window exceeds a configured cap, and
+normalizes picker labels of the configured providers (`opencode-go` and
+`opencode`). The shipped config targets `opencode-go` with a `300000` context
+cap; alias IDs get `-300k` and labels get ` (300k)`. Free models are included.
 
 `config.json` here is the source of truth. The plugin is loaded from the
 versioned repo; `git pull` updates code and config together.
@@ -25,6 +26,7 @@ README.md    ← this file
 | `contextCap` | `300000` | Strict threshold: `limit.context` must be greater |
 | `aliasSuffix` | `-300k` | Appended to the source model ID (once) |
 | `nameSuffix` | ` (300k)` | Appended to the sanitized picker name |
+| `labelProviderIDs` | `["opencode-go", "opencode"]` | Providers whose catalog-original labels get normalized |
 
 ## How aliases are built
 
@@ -41,6 +43,20 @@ with an optional V prefix (`V4.1`, `1.4`, `V2.6`) and standalone 3–4 digit
 release stamps (`1214`, `1017`), then collapses repeats and trims. Plain family
 markers without a dot (`Hy4`) survive: `DeepSeek V4.1 Flash 1214` becomes
 `DeepSeek Flash`, so the alias label is `DeepSeek Flash (300k)`.
+
+## Label normalization
+
+Every enabled real catalog original (`id === modelID`) of a provider listed in
+`labelProviderIDs` gets a display-only label
+`<sanitized name> (<actual context window>)`: `DeepSeek V4.1 Flash 1214` with a
+`1000000` context becomes `DeepSeek Flash (1M)`, `SubQ Savant 1.4 Free 1017`
+with `4194304` becomes `SubQ Savant Free (4M)`, `MiMo-V2.6-Flash Free` with
+`200000` becomes `MiMo-Flash Free (200k)`, and `Big Pickle` with `200000`
+becomes `Big Pickle (200k)`. The window formatter uses exact multiples of
+`1048576`/`1000000` (`M`) or `1000` (`k`), otherwise rounds to the nearest `k`.
+`sanitizeName` strips a trailing ` (…k)` / ` (…M)` marker so replaying is
+idempotent. Aliases (`id !== modelID`), disabled models, model IDs, limits,
+forwarding, costs and role assignments are never touched.
 
 ## Dedupe rules (no duplicate picker rows)
 
@@ -87,4 +103,7 @@ opencode api get /api/model | jq -r '
 ```
 
 Expected: one `-300k` row per enabled Go model above 300000 context, each at
-`300000`, with version-free labels and no duplicate picker names.
+`300000`, with version-free labels and no duplicate picker names. Enabled
+catalog originals of `opencode-go` and `opencode` carry normalized labels with
+their real window (`DeepSeek Flash (1M)`, `SubQ Savant Free (4M)`,
+`MiMo-Flash Free (200k)`, `Big Pickle (200k)`); aliases keep their own labels.

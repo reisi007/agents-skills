@@ -76,6 +76,7 @@ test("config.json has the agreed values", () => {
     contextCap: 300000,
     aliasSuffix: "-300k",
     nameSuffix: " (300k)",
+    labelProviderIDs: ["opencode-go", "opencode"],
   });
 });
 
@@ -84,6 +85,7 @@ test("index.ts: provider transform only, no switch/fetch/timer/model transform",
   assert.match(CODE, /readFileSync\(new URL\("\.\/config\.json", import\.meta\.url\)/);
   assert.match(CODE, /ctx\.provider\.transform\(/);
   assert.match(CODE, /applyCappedAliases\(editor, config\)/);
+  assert.match(CODE, /applyLabelRenames\(editor, config\)/);
   assert.match(CODE, /console\.error/);
   assert.doesNotMatch(CODE, /switchModel/);
   assert.doesNotMatch(CODE, /fetch\(/);
@@ -113,7 +115,20 @@ test("plugin id and setup applies aliases through ctx.provider.transform", async
   };
   await plugin.setup(ctx);
   assert.equal(transformCalls, 1);
-  assert.deepEqual(editor.updates, ["opencode-go/a-big-300k"]);
+  assert.deepEqual(editor.updates, [
+    "opencode-go/a-big",
+    "opencode-go/deepseek-v4.1-flash",
+    "opencode-go/a-big-300k",
+  ]);
+  assert.equal(editor.getModel("opencode-go", "a-big").name, "A Big (1M)");
+  assert.equal(
+    editor.getModel("opencode-go", "deepseek-v4.1-flash").name,
+    "DeepSeek Flash (1M)",
+  );
+  assert.equal(
+    editor.getModel("opencode-go", "deepseek-flash-300k").name,
+    "DeepSeek Flash (300k)",
+  );
   assert.equal(editor.getModel("opencode-go", "a-big-300k").name, "A Big (300k)");
   assert.equal(editor.getModel("opencode-go", "a-big-300k").limit.context, 300000);
 });
