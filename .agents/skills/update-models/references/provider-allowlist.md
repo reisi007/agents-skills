@@ -12,10 +12,13 @@ plus the per-model aliases from the `model-300k` plugin.
 
 The same versioned plugin also owns two **time-aware** aliases, `worker` and
 `worker-300k` (issue #59): both forward to the same target at any moment, chosen
-by the applicable peak/off-peak rule. The windows come from runtime `peakRules`
+by the applicable peak/off-peak rule (shipped targets:
+`opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash` peak).
+The windows come from runtime `peakRules`
 in the versioned model data, selected generically by mapping the configured
-off-peak target's ID to its rule key; an explicit `config.json` schedule is a
-fallback only, and with neither source both aliases keep one stable target. The
+off-peak target's ID to its rule key or directly via the shipped
+`worker.ruleKey` (`deepseekv4.1flash1214`); an explicit `config.json` schedule is a
+fallback only, and with neither source both aliases keep the off-peak target. The
 leading buffer is a configurable policy parameter (shipped 15 minutes). The same
 `worker` block also carries a generic variant map: the stable IDs `low`,
 `medium` and `high` map to a reasoning effort per target slot, `medium` is the
@@ -129,7 +132,9 @@ The full step-by-step guide, config snippet and troubleshooting live in
 2. Declare **nothing** for the aliases in `providers.openai.models` — they are
    plugin-owned; keep only the empty `"openai": {}` entry that keeps the
    provider active (see the plugin README, "Why these aliases are
-   plugin-owned").
+   plugin-owned"). Likewise global config may reference plugin-owned alias
+   IDs such as `opencode-go/hy-flash-300k` as `model` strings, but must not
+   define them under `providers.*.models`.
 3. `opencode service restart` — a plain `reload` can report a stale catalog.
 
 **Forwarding** is automatic: each wake refreshes the registered provider
@@ -153,10 +158,12 @@ opencode api get /api/model | jq -r '
 Expected: exactly four enabled `openai` rows — the four stable aliases at `272000`
 each, with no 1M variant — despite **no** `disabled` entries in the config.
 That is the OpenAI-scoped fail-closed proof. `opencode-go` rows are unchanged:
-the uncapped originals, the two active plugin-owned `*-300k` family aliases
-(`deepseek-flash-300k` and `muse-ember-300k`, capped at 300000 context in their
-`familyAliases` rules; the `hy-flash-300k` rule ships disabled) and the
-`model-300k` per-model aliases stay enabled. The plugin-owned `worker` / `worker-300k` rows
+the uncapped originals, the three active plugin-owned `*-300k` family aliases
+(`deepseek-flash-300k`, `hy-flash-300k` — `Hy Flash (300k)`, currently Hy4,
+the fixed plugin-owned 300k default — and `muse-ember-300k`, capped at
+300000 context in their `familyAliases` rules) and the
+`model-300k` per-model aliases stay enabled (no duplicate direct
+`hy4-flash-300k` row). The plugin-owned `worker` / `worker-300k` rows
 also appear; both share the currently applicable target's `modelID`, and only
 `worker-300k` is capped at 300000.
 The policy is also unit-tested with a fake editor
@@ -180,7 +187,9 @@ no fixed `reasoningEffort` on any alias; variants are allowed and
 configurable. Do NOT declare the aliases
 under `providers.openai.models` in the global `opencode.jsonc` (the config
 overlay runs after plugin transforms and would pin the `modelID`); keep only
-the empty `"openai": {}` entry so the provider stays active.
+the empty `"openai": {}` entry so the provider stays active. Likewise do not
+define the plugin-owned `opencode-go/hy-flash-300k` alias under
+`providers.*.models` — global config may reference it as a `model` string only.
 Point the global `plugins` array at the three repo plugin directories
 `/absolute/path/to/agents-skills/.agents/plugins/model-allowlist`,
 `/absolute/path/to/agents-skills/.agents/plugins/model-300k` and

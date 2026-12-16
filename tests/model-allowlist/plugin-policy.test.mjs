@@ -63,7 +63,7 @@ const MODELS = [
   { providerID: "openai", id: "gpt-6.3-astra", limit: { context: 1000000, input: 500000 } },
   { providerID: "openai", id: "future-openai", limit: { context: 1000000 } },
   { providerID: "opencode-go", id: "hy4-flash", limit: { context: 1048576 } },
-  { providerID: "opencode-go", id: "hy4-flash-300k", limit: { context: 300000 } },
+  { providerID: "opencode-go", id: "hy-flash-300k", limit: { context: 300000 } },
   { providerID: "opencode-go", id: "deepseek-v4.1-flash", limit: { context: 1000000, input: 384000 } },
   { providerID: "opencode-go", id: "deepseek-v4.1-flash-300k", limit: { context: 300000, input: 384000 } },
   { providerID: "opencode-go", id: "some-future", limit: { context: 1000000 } },

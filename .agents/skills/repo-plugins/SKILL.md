@@ -48,11 +48,12 @@ future — OpenAI model is disabled. Providers with no policy (including
 
 ## Family aliases
 
-The plugin also defines seven `familyAliases` rules (six active picker
+The plugin also defines seven `familyAliases` rules (seven active picker
 aliases), keyed `provider/family` in `config.json`: OpenAI
 `luna-272k` / `terra-272k` / `sol-272k` / `astra-272k`
 (all capped 272000/272000) and OpenCode Go `deepseek-flash-300k` /
-`hy-flash-300k` (shipped with `disabled: true`) / `muse-ember-300k` (all capped at `300000` context, `input`
+`hy-flash-300k` (`Hy Flash (300k)`, currently Hy4, the fixed plugin-owned
+300k Hy default) / `muse-ember-300k` (all capped at `300000` context, `input`
 inherited). They forward to the highest **stable
 numeric version** of their family in the **same provider's registered catalog**
 (`gpt-6` < `gpt-6.1`, DeepSeek v4.1 < v5, Hy4 < Hy5). A version comes from the
@@ -63,8 +64,10 @@ diagnostic. A single eligible candidate still gets its alias. Free is eligible
 only with positively verified unlimited quota in the same provider/family; the
 current tracker has none, so Free is excluded.
 
-All family aliases are **plugin-owned**: never declare them in global
-`opencode.jsonc` (its late overlay would pin their `modelID`). The Luna/Terra
+All family aliases are **plugin-owned**: never define them under
+`providers.*.models` in global `opencode.jsonc` (its late overlay would pin
+their `modelID`); global config may reference plugin-owned alias IDs such
+as `opencode-go/hy-flash-300k` as `model` strings only. The Luna/Terra
 entries were migrated out of global config; Sol/Astra exist only as
 plugin-owned aliases. Root and all agent model assignments were not changed. Refresh reuses the bounded tracker fetch at
 `quotaUrl` (same URL as `worker.rulesUrl`): setup plus daily/rule-boundary
@@ -83,7 +86,9 @@ stripped — plain family markers such as `Hy4` survive. Free models are
 included. Two dedupe rules prevent duplicate-looking rows: no alias when its
 ID already exists, and no alias when another capped alias of the same provider
 already forwards to the same target model ID (e.g. model-allowlist's
-`deepseek-flash-300k` covering `deepseek-v4.1-flash`). Uncapped catalog
+`deepseek-flash-300k` covering `deepseek-v4.1-flash`, and `hy-flash-300k`
+covering `hy4-flash`, so no duplicate direct `hy4-flash-300k` alias is
+planned). Uncapped catalog
 originals of `opencode-go` and `opencode` also get display-only
 `<sanitized name> (<window>)` labels (e.g. `DeepSeek Flash (1M)`,
 `MiMo-Flash Free (200k)`); no model ID or limit changes. The plugin only
@@ -96,11 +101,14 @@ switch. Detail: `.agents/plugins/model-300k/README.md`.
 not watch peak/off-peak pricing windows. The applicable windows are read at
 runtime from the versioned model data
 (`https://ocgo-pricing.all-the.rest/data/latest.json`): `peakRules` is selected
-generically by mapping the configured off-peak target's ID to its rule key — no
-schedule is hardcoded in the plugin or tailored to one provider/model. An
+generically by mapping the configured off-peak target's ID to its rule key, or
+directly via `worker.ruleKey` when set (shipped targets
+`opencode-go/deepseek-v4.1-flash` off-peak / `opencode-go/hy4-flash` peak,
+shipped `ruleKey` `deepseekv4.1flash1214`) — no schedule is hardcoded in the
+plugin. An
 explicit schedule in `config.json` is a **fallback** used only when that runtime
 data has no rule. There is no default schedule: with neither runtime data nor an
-explicit schedule both aliases keep one stable target and do not switch. The
+explicit schedule both aliases keep the off-peak target and do not switch. The
 leading buffer is a configurable policy parameter (shipped 15 minutes), not a
 fixed time rule. There is no poll interval: after its one setup fetch the
 plugin wakes only at the next boundary derived from the rule (buffer start,
@@ -196,8 +204,8 @@ opencode api get /api/model | jq -r '
 ```
 
 Expected: `opencode plugin list` shows `model-allowlist / local`,
-`model-300k / local` and `model-fallback / local`; the four OpenAI aliases at `272000/272000`, the two active Go
-family aliases (`deepseek-flash-300k`, `muse-ember-300k`) forwarding to the top
+`model-300k / local` and `model-fallback / local`; the four OpenAI aliases at `272000/272000`, the three active Go
+family aliases (`deepseek-flash-300k`, `hy-flash-300k`, `muse-ember-300k`) forwarding to the top
 stable family version at `300000` context (`input` inherited), the
 `model-300k` per-model `-300k` rows, worker aliases on
 one target with `worker-300k` capped at `300000`; `model-fallback` logs

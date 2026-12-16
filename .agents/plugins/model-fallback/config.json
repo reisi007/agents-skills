@@ -42,6 +42,6 @@
     "opencode-go/deepseek-flash-300k": ["opencode-go/muse-ember-300k"],
     "opencode-go/worker": ["opencode-go/muse-ember-300k"],
     "opencode-go/worker-300k": ["opencode-go/muse-ember-300k"],
-    "opencode-go/hy4-flash-300k": ["opencode-go/muse-ember-300k"]
+    "opencode-go/hy-flash-300k": ["opencode-go/muse-ember-300k"]
   }
 }

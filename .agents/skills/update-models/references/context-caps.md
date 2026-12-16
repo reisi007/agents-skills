@@ -16,15 +16,12 @@ Declare an alias: same catalog `modelID`, new key, only `limit.context` lower.
 
 Example — substitute the catalog models the config actually selects:
 
+A manually declared alias (not plugin-owned) looks like:
+
 ```jsonc
 "providers": {
   "opencode-go": {
     "models": {
-      "hy4-flash-300k": {
-        "modelID": "hy4-flash",
-        "name": "Hy4 Flash (300k)",
-        "limit": { "context": 300000 }
-      },
       "hy4-flash-128k": {
         "modelID": "hy4-flash",
         "name": "Hy4 Flash (128k)",
@@ -35,15 +32,18 @@ Example — substitute the catalog models the config actually selects:
 }
 ```
 
-The configured root/agent alias is `hy4-flash-300k`, capped at **300,000**. It
-is deliberately declared in the global config so root and agents keep a
-resolvable model even if a plugin transform fails; `model-300k` creates the
-other `-300k` aliases for enabled `opencode-go` models above 300000 context.
-Do not redeclare those plugin-owned aliases (the config overlay would pin their
-`modelID`). The `hy-flash-300k` family rule ships disabled so the visible Hy4
-cap is the single static `hy4-flash-300k` alias, not a second row. The other
-300k family aliases (`deepseek-flash-300k`, `muse-ember-300k`) stay selectable
-and auto-forward to the newest stable family version. All catalog originals
+The configured root/agent 300k alias is `opencode-go/hy-flash-300k`, capped
+at **300,000**: it is the plugin-owned family alias (`Hy Flash (300k)`,
+currently forwarding to Hy4) from `model-allowlist`, and the fixed Hy 300k
+default — it does not follow the time-aware `worker` schedule. Global config
+may reference `opencode-go/hy-flash-300k` as a `model` string, but must not
+define it (or any plugin-owned alias) under `providers.*.models` — the late
+config overlay would pin its `modelID`. `model-300k` creates the other
+`-300k` aliases for enabled `opencode-go` models above 300000 context and
+its target-ID dedupe skips a duplicate direct `hy4-flash-300k` alias
+because `hy-flash-300k` already covers `hy4-flash`. The other 300k family
+aliases (`deepseek-flash-300k`, `muse-ember-300k`) stay selectable and
+auto-forward to the newest stable family version. All catalog originals
 stay selectable uncapped in `/models`.
 
 Measured 2026-11-01 against `opencode api get /api/model`: the alias inherits
@@ -59,11 +59,13 @@ same object when it exceeds the new context.
 
 `worker-300k` is a **plugin-owned** alias (issue #59): the same cap rule as
 above, but its forwarding `modelID` can change with the applicable peak/off-peak
-rule. `worker` is the uncapped twin. Both forward to the same target at any time;
-the windows come from runtime `peakRules` in the versioned model data, selected
-generically by mapping the configured off-peak target's ID to its rule key. An
+rule. `worker` is the uncapped twin. Both forward to the same target at any time
+(shipped: `opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash`
+peak); the windows come from runtime `peakRules` in the versioned model data,
+selected generically by mapping the configured off-peak target's ID to its rule
+key or directly via the shipped `worker.ruleKey` (`deepseekv4.1flash1214`). An
 explicit `config.json` schedule is a fallback only; with neither runtime data nor
-an explicit schedule there is no switch and both keep one stable target. The
+an explicit schedule there is no switch and both keep the off-peak target. The
 leading buffer is a configurable policy parameter (shipped 15 minutes). Only
 `worker-300k` sets `limit.context: 300000`; neither uses a separate 300k catalog
 model or a `*-free` model. Targets and cap live in
@@ -71,7 +73,9 @@ model or a `*-free` model. Targets and cap live in
 fallback schedule in `worker.schedule`; the aliases are
 created by that plugin's provider transform and must not be redeclared in
 global `opencode.jsonc`. This is alias forwarding, not a global model switch:
-root and all `agents.<role>.model` stay on the configured 300k alias.
+root and all `agents.<role>.model` stay on the fixed plugin-owned
+`opencode-go/hy-flash-300k` default (global config may reference that ID as
+a `model` string, but must not define it under `providers.*.models`).
 
 Cap and variant are different fields: these aliases also carry a configurable
 reasoning-effort variant map (`low`/`medium`/`high`, default `medium`) written
@@ -106,9 +110,11 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   configured 300k alias.
 - **Downward only.** An alias above the provider's window is a number the client
   budgets against and the provider rejects.
-- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. `hy4-flash-300k` (used by root
-  and all roles) is a static global-config alias; the plugin-owned caps are the
-  `*-300k` family aliases and `worker-300k`. A ladder of every size is clutter.
+- Naming: `<model-id>-<cap>k`, `(…k)` in `name`. `hy-flash-300k` (used by root
+  and all roles) is the plugin-owned family alias capped at 300000 — global
+  config may reference `opencode-go/hy-flash-300k` but must not define it
+  under `providers.*.models`; the other plugin-owned caps are the `*-300k`
+  family aliases and `worker-300k`. A ladder of every size is clutter.
 
 ## Alternative, and verify
 
@@ -121,5 +127,5 @@ Example — substitute the alias actually configured:
 ```sh
 opencode reload
 opencode api get /api/model \
-  | jq -r '.data[] | select(.id|test("hy4-flash-300k$")) | "\(.id) \(.limit.context)/\(.limit.output)"'
+  | jq -r '.data[] | select(.id|test("hy-flash-300k$")) | "\(.id) \(.limit.context)/\(.limit.output)"'
 ```

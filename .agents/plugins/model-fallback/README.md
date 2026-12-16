@@ -98,8 +98,11 @@ a routable same-provider hop does not.
 ## Interaction with `model-allowlist`
 
 Aliases created by `model-allowlist` (`astra-272k`, `worker`,
-`deepseek-flash-300k`, …) and `hy4-flash-300k` (declared in global config for
-root/agents) are valid chain keys and entries. This plugin owns
+`deepseek-flash-300k`, …) — including the plugin-owned `hy-flash-300k` fixed
+300k Hy default (`Hy Flash (300k)`, currently forwarding to Hy4) — are valid
+chain keys and entries. Global config may reference `opencode-go/hy-flash-300k`
+as a `model` string, but must not define plugin-owned aliases under
+`providers.*.models`. This plugin owns
 no models, does not call `model.reload`, and changes no alias, root model or
 `agents.<role>.model`; it only selects among models the catalog already exposes.
 

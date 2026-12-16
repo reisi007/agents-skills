@@ -72,12 +72,15 @@ forwarding, costs and role assignments are never touched.
    to the same model. Coverage is checked by target model ID, not by display
    name, so no label is authored in two places. This suppresses a second row
    for `deepseek-v4.1-flash`, whose model-allowlist family alias
-   `deepseek-flash-300k` already covers it.
+   `deepseek-flash-300k` already covers it, and for `hy4-flash`, whose
+   model-allowlist family alias `hy-flash-300k` (`Hy Flash (300k)`) already
+   covers it — so no duplicate direct `hy4-flash-300k` alias is planned.
 
-The root/agent default `hy4-flash-300k` is deliberately declared in the global
-config for stability (a plugin failure must not remove the session model); the
-plugin skips IDs that already exist. Register this plugin after
-`model-allowlist` so its dedupe sees the family aliases.
+The root/agent 300k Hy default is the plugin-owned `hy-flash-300k` family
+alias from `model-allowlist`. Global config may reference
+`opencode-go/hy-flash-300k` as a `model` string, but must not define it (or
+any plugin-owned alias) under `providers.*.models`. Register `model-300k`
+after `model-allowlist` so its dedupe sees the family aliases.
 
 Replaying the transform is idempotent: aliases created by this plugin are
 themselves excluded by those rules.

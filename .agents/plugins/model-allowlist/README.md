@@ -3,7 +3,7 @@
 A local OpenCode V2 plugin with three independent, config-driven jobs:
 
 1. **Allowlist policies** — one per provider, with downward-only caps.
-2. **Family latest aliases** — seven family rules (six active stable picker
+2. **Family latest aliases** — seven family rules (seven active stable picker
    aliases) that forward to the highest *stable numeric version* of one family
    in one provider's catalog.
 3. **Time-aware `worker` aliases** — two aliases that follow a runtime peak
@@ -72,10 +72,13 @@ Seven rules, keyed `"providerID/family"`:
 
 Each rule carries `alias`, `name`, a `versionPattern` (a regex with a named
 `version` group) and optional `limit` / `settings` overlays. A rule may also
-carry `disabled: true`; the shipped `opencode-go/hy-flash` rule is disabled so
-the visible capped Hy4 alias is `hy4-flash-300k` declared in global config for
-root/agents (the family
-rule stays available by setting `disabled: false`). The four OpenAI
+carry `disabled: true`; no shipped rule is disabled. The shipped
+`opencode-go/hy-flash` rule is enabled and plugin-owned: `hy-flash-300k`
+(label `Hy Flash (300k)`, currently forwarding to Hy4) is the fixed 300k
+Hy default for root/agents — it does **not** follow the `worker` schedule.
+Global config may reference `opencode-go/hy-flash-300k` as a `model` string,
+but must not define that alias under `providers.*.models` (the late config
+overlay would pin its `modelID`). The four OpenAI
 rules and the three Go rules carry caps; no OpenAI rule carries a
 `settings` overlay. The OpenAI rules cap `limit.context`
 **and** `limit.input` (272000 each); the Go rules cap `limit.context` only
@@ -151,22 +154,28 @@ config; Sol/Astra exist only as plugin-owned aliases from the start. The
 plugin owns all four with the same 272000 context/input caps and picker
 names. Keep an empty `providers.openai: {}` entry so the provider
 stays active — it declares no `modelID`. Root `model` and every
-`agents.<role>.model` are untouched. The new Go aliases likewise exist only
-in this plugin — no global aliases.
+`agents.<role>.model` are untouched by this plugin (they may reference a
+plugin-owned alias ID such as `opencode-go/hy-flash-300k`, but global config
+must not define plugin-owned aliases under `providers.*.models`). The Go
+aliases likewise exist only in this plugin — no global alias definitions.
 
 ## `worker` block
 
 `worker.targets` are two `provider/model` strings (shipped:
-`opencode-go/hy4-flash` off-peak, `opencode-go/hy4-flash-300k` peak).
+`opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash` peak —
+direct catalog IDs; `worker-300k` caps whichever model is active).
 Neither may be a `*-free` model; the guard throws in either slot.
 `worker.limit.context: 300000` applies only to `worker-300k`.
 `minutesBefore: 15` is a configurable policy buffer, not a fixed switch time.
 `rulesUrl` is fetched at setup and at each wake (5 s abort timeout).
 `schedule: {}` is an optional fallback only: runtime `peakRules` win, and
-with neither source there is no switch. `ruleKey` can select a rule directly.
+with neither source there is no switch. The shipped `worker.ruleKey`
+(`deepseekv4.1flash1214`, the current tracker key) selects the rule directly,
+overriding the normalized off-peak target ID.
 
-At setup the plugin normalizes the off-peak target ID (`hy4-flash`
-→ `hy4flash`), looks it up in `peakRules` and accepts only UTC rules
+At setup the plugin normalizes the off-peak target ID (or uses `ruleKey`
+when configured; shipped: `deepseekv4.1flash1214`), looks it up in
+`peakRules` and accepts only UTC rules
 with valid day/window pairs. Windows are `[start, end)`; the leading buffer is
 subtracted from the start (15 → 00:45). Wakes are scheduled at the next
 state change (buffer start, exclusive end, day change), clamped to 1 s–24 h.
@@ -196,11 +205,16 @@ opencode api get /api/model | jq -r '
 Expected: the four OpenAI aliases (`luna-272k`, `terra-272k`,
 `sol-272k`, `astra-272k`) all at `272000/272000`, forwarding to
 the highest stable `gpt-luna`/`gpt-terra`/`gpt-sol`/`gpt-astra` catalog
-version; the active Go family aliases `opencode-go/deepseek-flash-300k` and
+version; the active Go family aliases `opencode-go/deepseek-flash-300k`,
+`opencode-go/hy-flash-300k` (label `Hy Flash (300k)`, currently forwarding to
+Hy4, the fixed plugin-owned 300k default) and
 `muse-ember-300k` forwarding to the highest stable family version, plus the
-`model-300k` per-model aliases such as `subq-savant-1.4-free-300k`; `hy4-flash-300k` is
-declared in global config for root/agents (`hy-flash-300k` stays
-disabled); `worker` /
-`worker-300k` sharing one target, distinct names, capped only on
-`worker-300k`. Reloads are covered by the offline unit suite (no network, no
-real waits). After any config edit: `opencode service restart`.
+`model-300k` per-model aliases such as `subq-savant-1.4-free-300k` (no
+duplicate direct `hy4-flash-300k` row: `hy-flash-300k` already covers
+`hy4-flash` by target ID); `worker` /
+`worker-300k` sharing one target (`deepseek-v4.1-flash` off-peak,
+`hy4-flash` peak per the `deepseekv4.1flash1214` rule), distinct names,
+capped only on `worker-300k`. Global config may reference
+`opencode-go/hy-flash-300k` but must not define it under
+`providers.*.models`. Reloads are covered by the offline unit suite (no
+network, no real waits). After any config edit: `opencode service restart`.

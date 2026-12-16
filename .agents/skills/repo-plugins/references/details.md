@@ -29,22 +29,31 @@ run `opencode service restart` — a plain `reload` can report a stale catalog.
   `context` and `input` at `272000` even when the target advertises more.
   Providers without a policy — including `opencode-go` — are untouched by a
   policy: its catalog originals stay uncapped, while the active plugin-owned
-  `familyAliases` rules cap `deepseek-flash-300k` / `muse-ember-300k` at
-  `limit.context` `300000` (`input` inherited). The `hy-flash-300k` rule ships
-  disabled; the global config declares the visible `hy4-flash-300k` cap and
-  `model-300k` skips that ID.
+  `familyAliases` rules cap `deepseek-flash-300k` / `hy-flash-300k` /
+  `muse-ember-300k` at `limit.context` `300000` (`input` inherited).
+  `hy-flash-300k` (`Hy Flash (300k)`, currently forwarding to Hy4) is the
+  fixed plugin-owned 300k Hy default — not the time-aware `worker`. Global
+  config may reference `opencode-go/hy-flash-300k` as a `model` string, but
+  must not define it (or any plugin-owned alias) under
+  `providers.*.models`; `model-300k` dedupe skips a duplicate direct
+  `hy4-flash-300k` alias because `hy-flash-300k` already covers `hy4-flash`
+  by target ID.
 - The plugin-owned family aliases are in `familyAliases` (see below), not in
   global config; keep them in the OpenAI policy's `enabled` list so they stay
   selectable.
 - `worker` is a separate top-level key, not a policy: the two `provider/model`
-  targets, `limit.context` `300000`, the configurable `minutesBefore` buffer
+  targets (shipped: `opencode-go/deepseek-v4.1-flash` off-peak,
+  `opencode-go/hy4-flash` peak), `limit.context` `300000` (only `worker-300k`
+  caps, whichever model is active), the configurable `minutesBefore` buffer
   (shipped `15`), and an **optional** `schedule` object (`timezone: "UTC"`,
   `days`, `windowsUtc`, `minutesBefore`) used only as a fallback when runtime
   `peakRules` have no rule for the target. Runtime model data
   (`https://ocgo-pricing.all-the.rest/data/latest.json`) is primary: its
   `peakRules` are selected generically by mapping the configured off-peak target
-  ID to a rule key. With neither a runtime rule nor an explicit schedule there
-  is no default — both aliases keep one stable target.
+  ID to a rule key, or directly via `worker.ruleKey` when set (shipped:
+  `deepseekv4.1flash1214`, the current tracker key). With neither a runtime
+  rule nor an explicit schedule there is no switch — both aliases keep the
+  off-peak target.
 - Refresh is scheduled, not polled: after the setup fetch the plugin sleeps
   until the next state change derived from the rule (leading-buffer start,
   exclusive window end, day boundary) and re-fetches there; with no known
@@ -76,7 +85,7 @@ The top-level `familyAliases` block has `quotaUrl` (same tracker document as
 // openai/gpt-sol -> sol-272k, same 272000/272000 caps (no settings override)
 // openai/gpt-astra -> astra-272k, same 272000/272000 caps (no settings override)
 // opencode-go/deepseek-flash -> deepseek-flash-300k, context capped 300000
-// opencode-go/hy-flash -> hy-flash-300k, context capped 300000 (input inherited), shipped disabled: global config owns hy4-flash-300k
+// opencode-go/hy-flash -> hy-flash-300k, context capped 300000 (input inherited), plugin-owned fixed 300k default (currently Hy4)
 // opencode-go/muse-ember -> muse-ember-300k, context capped 300000
 ```
 
@@ -101,16 +110,17 @@ IDs are under provider `opencode` (e.g. `opencode/hy4-flash-free`), not
 `opencode-go`, so none is currently eligible. On a same-version paid/unlimited
 tie the unlimited route wins. The worker free-target guard is unchanged.
 
-Six active aliases are created in `ctx.provider.transform` by copying the
+Seven active aliases are created in `ctx.provider.transform` by copying the
 chosen catalog definition and overlaying name/modelID, downward-only limit
-ceilings and settings (the shipped `hy-flash` rule is disabled, so its alias
-is not written). OpenCode
+ceilings and settings. OpenCode
 re-applies config-declared aliases in a **late** model transform, so an alias
 still present in `opencode.jsonc` would be pinned to its fixed `modelID`. The
 Luna/Terra aliases were therefore migrated out of global config (backup first,
 preserve unrelated JSONC); Sol/Astra exist only as plugin-owned aliases.
-Root `model` and all `agents.<role>.model` entries
-stay unchanged. Do not re-add any family alias to global config.
+Global config may reference plugin-owned alias IDs (root `model` and
+`agents.<role>.model` may name e.g. `opencode-go/hy-flash-300k`), but must not
+define those aliases under `providers.*.models`. Do not re-add any family
+alias definition to global config.
 
 Refresh reuses the single bounded tracker fetch: at setup, then at each
 rule-derived wake (maximum one-day delay). Each wake refreshes the registered
@@ -162,8 +172,11 @@ that provider (`id !== modelID`, `aliasSuffix`, `limit.context <= contextCap`)
 already forwards to the same source model. Coverage is by target ID, never by
 display-name string, so the label is not authored twice. The latter rule
 suppresses a second row for `deepseek-v4.1-flash`, already covered by family
-alias `deepseek-flash-300k`. The root/agent default `hy4-flash-300k` is
-deliberately declared in global config for stability; the plugin skips it.
+alias `deepseek-flash-300k`, and for `hy4-flash`, already covered by the
+enabled family alias `hy-flash-300k` — so no duplicate direct
+`hy4-flash-300k` alias is planned. The root/agent 300k Hy default is that
+plugin-owned `hy-flash-300k` alias; global config may reference it as a
+`model` string but must not define it under `providers.*.models`.
 Register this plugin after `model-allowlist` so its dedupe sees those aliases.
 Replays are idempotent because aliases this plugin creates are excluded.
 The plugin uses only `ctx.provider.transform` — no fetch, timers, model
@@ -183,8 +196,8 @@ malformed entries are skipped (and reported once at setup). Shipped chains: the
 four OpenAI 272k aliases each fall through the other three, then
 `opencode-go/deepseek-flash-300k`, then
 `opencode-go/muse-ember-300k`; `opencode-go/deepseek-flash-300k`,
-`hy4-flash-300k` (declared in global config for root/agents), `worker` and `worker-300k` fall
-through to the paid Muse Ember alias.
+`opencode-go/hy-flash-300k` (the plugin-owned fixed 300k Hy default),
+`worker` and `worker-300k` fall through to the paid Muse Ember alias.
 
 Mechanism (OpenCode V2 hooks):
 
@@ -238,7 +251,7 @@ candidate available; cooldown <ms>ms`.
 
 Example — optional **fallback** schedule, not a default. Runtime `peakRules` win
 when present, so this applies only when the model data has no rule for the
-configured off-peak target; with neither source there is no switch. Days and
+configured `ruleKey`/off-peak target; with neither source there is no switch. Days and
 hours below are arbitrary — replace with your own:
 
 ```jsonc
@@ -292,15 +305,19 @@ opencode api get /api/model | jq -r '
 `opencode plugin list` shows `model-allowlist / local`, `model-300k / local` and
 `model-fallback / local`. The first `jq` filter
 shows under `openai` exactly the four stable aliases at `272000`/`272000`, plus
-under `opencode-go` the active `deepseek-flash-300k` / `muse-ember-300k` family
-aliases pointing at the top stable family version, capped at `300000` context
-(`input` inherited), and the per-model `-300k` aliases such as
-`subq-savant-1.4-free-300k`; `hy4-flash-300k` is declared in global config for
-root/agents, `hy-flash-300k` stays disabled. The second shows both worker rows under
-`opencode-go`, with the same `modelID` for the current applicable rule and
+under `opencode-go` the active `deepseek-flash-300k` / `hy-flash-300k` /
+`muse-ember-300k` family aliases pointing at the top stable family version,
+capped at `300000` context (`input` inherited; `hy-flash-300k` currently
+forwards to Hy4 and is the fixed plugin-owned 300k default), and the
+per-model `-300k` aliases such as `subq-savant-1.4-free-300k` (no duplicate
+direct `hy4-flash-300k` row). Global config may reference
+`opencode-go/hy-flash-300k` but must not define it under
+`providers.*.models`. The second shows both worker rows under
+`opencode-go`, with the same `modelID` for the current applicable rule
+(shipped targets: `deepseek-v4.1-flash` off-peak, `hy4-flash` peak) and
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With
-no runtime rule and no fallback schedule both rows show the same stable target.
+no runtime rule and no fallback schedule both rows show the off-peak target.
 There is no per-minute refresh to observe: the suite stubs the timer and checks
 the scheduled wake offline.
 

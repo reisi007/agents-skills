@@ -313,7 +313,9 @@ test("planCappedAliases skips any capped alias already covering the same model",
   ];
   assert.deepEqual(planCappedAliases(models, CONFIG), []);
   // A capped alias with a different display name still covers the model and
-  // suppresses generation (one capped alias per source).
+  // suppresses generation (one capped alias per source): model-allowlist's
+  // enabled family alias `hy-flash-300k` already covers `hy4-flash`, so
+  // model-300k must not plan a duplicate direct `hy4-flash-300k` alias.
   const other = [
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash 1214" }),
     model("opencode-go", "hy-flash-300k", {

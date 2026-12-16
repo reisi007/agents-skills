@@ -32,7 +32,7 @@ const OPENAI = [
 ];
 const GO = [
   "opencode-go/deepseek-flash-300k",
-  "opencode-go/hy4-flash-300k",
+  "opencode-go/hy-flash-300k",
   "opencode-go/worker",
   "opencode-go/worker-300k",
 ];
