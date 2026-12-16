@@ -138,7 +138,12 @@ with an optional V prefix (`V4.1`, `1.4`, `V2.6`) and standalone 3–4 digit
 release stamps (`1214`, `1017`), then collapses repeated whitespace/dashes and
 trims. A plain family marker without a dot (`Hy4`) survives, so
 `DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash` and the alias label is
-`DeepSeek Flash (300k)`.
+`DeepSeek Flash (300k)`. `Contributor` is protected: it marks training on
+contributor data, is never stripped and is restored from the model ID when the
+catalog name drops it (`iceman-contributor-free` shown as `Iceman Free` becomes
+`Iceman Contributor Free`) for both capped alias and display-only labels,
+without duplication. The ID is read only for that marker, never used as a
+label.
 
 Label normalization is display-only and covers every enabled real catalog
 original (`id === modelID`) of `labelProviderIDs` (`opencode-go` and `opencode`):

@@ -44,6 +44,13 @@ release stamps (`1214`, `1017`), then collapses repeats and trims. Plain family
 markers without a dot (`Hy4`) survive: `DeepSeek V4.1 Flash 1214` becomes
 `DeepSeek Flash`, so the alias label is `DeepSeek Flash (300k)`.
 
+`Contributor` is a protected marker: it signals training on contributor data
+and is never removed. If the catalog name drops it but the model ID carries it
+(`iceman-contributor-free` shown as `Iceman Free`), it is restored before the
+`tier` word (`Iceman Contributor Free`). The optional second argument to
+`sanitizeName` is the model ID, read only for that marker; it is never shown
+as a label itself. The marker is never duplicated.
+
 ## Label normalization
 
 Every enabled real catalog original (`id === modelID`) of a provider listed in

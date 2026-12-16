@@ -91,6 +91,37 @@ test("sanitizeName strips trailing window markers and dash noise idempotently", 
   assert.equal(sanitizeName("MiMo-V2.6-Flash Free"), "MiMo-Flash Free");
 });
 
+test("sanitizeName always keeps the Contributor training marker", () => {
+  // Real tracker names: the marker survives version/stamp cleanup verbatim.
+  assert.equal(sanitizeName("Muse Spark 1.2 Contributor"), "Muse Spark Contributor");
+  assert.equal(sanitizeName("Muse Spark 1.3 Contributor"), "Muse Spark Contributor");
+  assert.equal(sanitizeName("Iceman Contributor Free"), "Iceman Contributor Free");
+  assert.equal(sanitizeName("Beam Contributor"), "Beam Contributor");
+  assert.equal(sanitizeName("Beam Contributor 1214"), "Beam Contributor");
+  assert.equal(sanitizeName("Muse Spark 1.2 Contributor (1M)"), "Muse Spark Contributor");
+});
+
+test("sanitizeName restores Contributor from the ID when the catalog name drops it", () => {
+  assert.equal(
+    sanitizeName("Iceman Free", "iceman-contributor-free"),
+    "Iceman Contributor Free",
+  );
+  assert.equal(sanitizeName("Beam", "beam-contributor"), "Beam Contributor");
+  assert.equal(
+    sanitizeName("Muse Spark 1.2", "muse-spark-1.2-contributor"),
+    "Muse Spark Contributor",
+  );
+  // No marker in either field: names stay untouched.
+  assert.equal(sanitizeName("Iceman Free", "iceman-free"), "Iceman Free");
+  // Already present: never duplicated.
+  assert.equal(
+    sanitizeName("Iceman Contributor Free", "iceman-contributor-free"),
+    "Iceman Contributor Free",
+  );
+  assert.equal(sanitizeName("Contributor"), "Contributor");
+  assert.equal(sanitizeName("", "contributor"), "Contributor");
+});
+
 test("formatWindow renders a real context window or undefined", () => {
   assert.equal(formatWindow(1048576), "1M");
   assert.equal(formatWindow(4194304), "4M");
@@ -141,6 +172,62 @@ test("planLabelRenames renames enabled originals of configured providers only", 
     planLabelRenames([model("opencode-go", "a")], { ...CONFIG, labelProviderIDs: undefined }),
     [],
   );
+});
+
+test("planLabelRenames keeps and restores the Contributor marker in display labels", () => {
+  const plans = planLabelRenames([
+    model("opencode-go", "beam-contributor", {
+      name: "Beam Contributor",
+      limit: { context: 1048576 },
+    }),
+    model("opencode-go", "iceman-contributor-free", {
+      name: "Iceman Free",
+      limit: { context: 262144 },
+    }),
+    model("opencode", "muse-spark-1.3-contributor", {
+      name: "Muse Spark 1.3",
+      limit: { context: 1048576 },
+    }),
+    model("opencode", "iceman-free", {
+      name: "Iceman Free",
+      limit: { context: 262144 },
+    }),
+  ], CONFIG);
+  assert.deepEqual(plans, [
+    { providerID: "opencode-go", id: "beam-contributor", name: "Beam Contributor (1M)" },
+    {
+      providerID: "opencode-go",
+      id: "iceman-contributor-free",
+      name: "Iceman Contributor Free (262k)",
+    },
+    {
+      providerID: "opencode",
+      id: "muse-spark-1.3-contributor",
+      name: "Muse Spark Contributor (1M)",
+    },
+    { providerID: "opencode", id: "iceman-free", name: "Iceman Free (262k)" },
+  ]);
+});
+
+test("planCappedAliases keeps the Contributor marker in capped alias labels", () => {
+  const plans = planCappedAliases([
+    model("opencode-go", "beam-contributor", {
+      name: "Beam Contributor 1214",
+      limit: { context: 1048576 },
+    }),
+    model("opencode-go", "muse-spark-1.3-contributor", {
+      name: "Muse Spark 1.3",
+      limit: { context: 1048576 },
+    }),
+  ], CONFIG);
+  assert.deepEqual(plans.map((p) => p.id), [
+    "beam-contributor-300k",
+    "muse-spark-1.3-contributor-300k",
+  ]);
+  assert.deepEqual(plans.map((p) => p.name), [
+    "Beam Contributor (300k)",
+    "Muse Spark Contributor (300k)",
+  ]);
 });
 
 test("applyLabelRenames changes only the name and is idempotent", () => {
