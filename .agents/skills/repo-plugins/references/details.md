@@ -140,6 +140,17 @@ trims. A plain family marker without a dot (`Hy4`) survives, so
 `DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash` and the alias label is
 `DeepSeek Flash (300k)`.
 
+Label normalization is display-only and covers every enabled real catalog
+original (`id === modelID`) of `labelProviderIDs` (`opencode-go` and `opencode`):
+its name becomes `<sanitized name> (<actual context window>)`, e.g.
+`DeepSeek Flash (1M)` for a `1000000` context, `SubQ Savant Free (4M)`,
+`MiMo-Flash Free (200k)`. The formatter emits exact multiples of
+`1048576`/`1000000` as `M` and of `1000` as `k`, otherwise a rounded `k`; it
+returns no marker for non-positive or non-numeric context. `sanitizeName`
+strips a trailing ` (…k)` / ` (…M)` marker, so replaying the transform is
+idempotent; aliases, disabled models, IDs, limits, costs and role assignments
+are untouched.
+
 Two dedupe rules avoid duplicate picker rows: skip when the generated alias ID
 already exists among the provider's models, and skip when a capped alias of
 that provider (`id !== modelID`, `aliasSuffix`, `limit.context <= contextCap`)

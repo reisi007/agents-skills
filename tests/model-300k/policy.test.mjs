@@ -7,7 +7,10 @@ import { fileURLToPath } from "node:url";
 import {
   aliasIDFor,
   applyCappedAliases,
+  applyLabelRenames,
+  formatWindow,
   planCappedAliases,
+  planLabelRenames,
   sanitizeName,
 } from "../../.agents/plugins/model-300k/policy.mjs";
 
@@ -79,6 +82,87 @@ test("sanitizeName collapses repeated whitespace and dashes and trims", () => {
   assert.equal(sanitizeName("  DeepSeek   Flash  "), "DeepSeek Flash");
   assert.equal(sanitizeName("A---B"), "A-B");
   assert.equal(sanitizeName("Flash - 1214"), "Flash");
+});
+
+test("sanitizeName strips trailing window markers and dash noise idempotently", () => {
+  assert.equal(sanitizeName("DeepSeek Flash (1M)"), "DeepSeek Flash");
+  assert.equal(sanitizeName("SubQ Savant Free (4M)"), "SubQ Savant Free");
+  assert.equal(sanitizeName("DeepSeek Flash (300k)"), "DeepSeek Flash");
+  assert.equal(sanitizeName("MiMo-V2.6-Flash Free"), "MiMo-Flash Free");
+});
+
+test("formatWindow renders a real context window or undefined", () => {
+  assert.equal(formatWindow(1048576), "1M");
+  assert.equal(formatWindow(4194304), "4M");
+  assert.equal(formatWindow(1000000), "1M");
+  assert.equal(formatWindow(300000), "300k");
+  assert.equal(formatWindow(200000), "200k");
+  assert.equal(formatWindow(262144), "262k");
+  assert.equal(formatWindow(999), "999");
+  assert.equal(formatWindow(0), undefined);
+  assert.equal(formatWindow("300000"), undefined);
+  assert.equal(formatWindow(undefined), undefined);
+});
+
+test("planLabelRenames renames enabled originals of configured providers only", () => {
+  const plans = planLabelRenames([
+    model("opencode-go", "deepseek-v4.1-flash", {
+      name: "DeepSeek V4.1 Flash 1214",
+      limit: { context: 1000000 },
+    }),
+    model("opencode", "mimo-v2.6-flash-free", {
+      name: "MiMo-V2.6-Flash Free",
+      limit: { context: 200000 },
+    }),
+    model("opencode", "big-pickle", {
+      name: "Big Pickle",
+      limit: { context: 200000 },
+    }),
+    model("opencode-go", "alias", { modelID: "deepseek-v4.1-flash", name: "DeepSeek Flash (300k)" }),
+    model("opencode-go", "off", { name: "Off 1214", enabled: false }),
+    model("openai", "gpt", { name: "GPT 6.1" }),
+    model("opencode", "no-context", { limit: { context: "1000000" } }),
+    model("opencode", "already", {
+      name: "Already Normalized (1M)",
+      limit: { context: 1000000 },
+    }),
+  ], CONFIG);
+  assert.deepEqual(plans, [
+    { providerID: "opencode-go", id: "deepseek-v4.1-flash", name: "DeepSeek Flash (1M)" },
+    { providerID: "opencode", id: "mimo-v2.6-flash-free", name: "MiMo-Flash Free (200k)" },
+    { providerID: "opencode", id: "big-pickle", name: "Big Pickle (200k)" },
+  ]);
+  assert.deepEqual(planLabelRenames([], CONFIG), []);
+  assert.deepEqual(
+    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, labelProviderIDs: [] }),
+    [],
+  );
+  assert.deepEqual(
+    planLabelRenames([model("opencode-go", "a")], { ...CONFIG, labelProviderIDs: undefined }),
+    [],
+  );
+});
+
+test("applyLabelRenames changes only the name and is idempotent", () => {
+  const editor = fakeProviderEditor([
+    model("opencode", "big-pickle", {
+      name: "Big Pickle 1214",
+      limit: { context: 200000, input: 500000, output: 32000 },
+    }),
+  ]);
+  const first = applyLabelRenames(editor, CONFIG);
+  assert.deepEqual(first, [
+    { providerID: "opencode", id: "big-pickle", name: "Big Pickle (200k)" },
+  ]);
+  assert.deepEqual(editor.updates, ["opencode/big-pickle"]);
+  const updated = editor.getModel("opencode", "big-pickle");
+  assert.equal(updated.name, "Big Pickle (200k)");
+  assert.equal(updated.modelID, "big-pickle");
+  assert.deepEqual(updated.limit, { context: 200000, input: 500000, output: 32000 });
+  assert.deepEqual(updated.capabilities, { reasoning: true, tools: true });
+  assert.deepEqual(updated.cost, [{ input: 1, output: 2 }]);
+  assert.deepEqual(applyLabelRenames(editor, CONFIG), []);
+  assert.equal(editor.updates.length, 1);
 });
 
 test("aliasIDFor appends the suffix once and refuses an already suffixed ID", () => {
