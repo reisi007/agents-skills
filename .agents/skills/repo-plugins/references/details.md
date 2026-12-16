@@ -31,7 +31,8 @@ run `opencode service restart` — a plain `reload` can report a stale catalog.
   policy: its catalog originals stay uncapped, while the active plugin-owned
   `familyAliases` rules cap `deepseek-flash-300k` / `muse-ember-300k` at
   `limit.context` `300000` (`input` inherited). The `hy-flash-300k` rule ships
-  disabled; `model-300k` owns the visible `hy4-flash-300k` cap.
+  disabled; the global config declares the visible `hy4-flash-300k` cap and
+  `model-300k` skips that ID.
 - The plugin-owned family aliases are in `familyAliases` (see below), not in
   global config; keep them in the OpenAI policy's `enabled` list so they stay
   selectable.
@@ -75,7 +76,7 @@ The top-level `familyAliases` block has `quotaUrl` (same tracker document as
 // openai/gpt-sol -> sol-272k, same 272000/272000 caps (no settings override)
 // openai/gpt-astra -> astra-272k, same 272000/272000 caps (no settings override)
 // opencode-go/deepseek-flash -> deepseek-flash-300k, context capped 300000
-// opencode-go/hy-flash -> hy-flash-300k, context capped 300000 (input inherited), shipped disabled: model-300k owns hy4-flash-300k
+// opencode-go/hy-flash -> hy-flash-300k, context capped 300000 (input inherited), shipped disabled: global config owns hy4-flash-300k
 // opencode-go/muse-ember -> muse-ember-300k, context capped 300000
 ```
 
@@ -277,8 +278,9 @@ opencode api get /api/model | jq -r '
 shows under `openai` exactly the four stable aliases at `272000`/`272000`, plus
 under `opencode-go` the active `deepseek-flash-300k` / `muse-ember-300k` family
 aliases pointing at the top stable family version, capped at `300000` context
-(`input` inherited), and the `model-300k` per-model `-300k` aliases such as
-`hy4-flash-300k`; `hy-flash-300k` stays disabled. The second shows both worker rows under
+(`input` inherited), and the per-model `-300k` aliases such as
+`subq-savant-1.4-free-300k`; `hy4-flash-300k` is declared in global config for
+root/agents, `hy-flash-300k` stays disabled. The second shows both worker rows under
 `opencode-go`, with the same `modelID` for the current applicable rule and
 distinct picker names `Worker` / `Worker (300k)`; `worker-300k` is at
 `300000` (`worker` shows the target's own full context). With

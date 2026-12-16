@@ -156,7 +156,7 @@ in this plugin — no global aliases.
 ## `worker` block
 
 `worker.targets` are two `provider/model` strings (shipped:
-`opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash` peak).
+`opencode-go/hy4-flash` off-peak, `opencode-go/hy4-flash-300k` peak).
 Neither may be a `*-free` model; the guard throws in either slot.
 `worker.limit.context: 300000` applies only to `worker-300k`.
 `minutesBefore: 15` is a configurable policy buffer, not a fixed switch time.
@@ -164,8 +164,8 @@ Neither may be a `*-free` model; the guard throws in either slot.
 `schedule: {}` is an optional fallback only: runtime `peakRules` win, and
 with neither source there is no switch. `ruleKey` can select a rule directly.
 
-At setup the plugin normalizes the off-peak target ID (`deepseek-v4.1-flash`
-→ `deepseekv4.1flash`), looks it up in `peakRules` and accepts only UTC rules
+At setup the plugin normalizes the off-peak target ID (`hy4-flash`
+→ `hy4flash`), looks it up in `peakRules` and accepts only UTC rules
 with valid day/window pairs. Windows are `[start, end)`; the leading buffer is
 subtracted from the start (15 → 00:45). Wakes are scheduled at the next
 state change (buffer start, exclusive end, day change), clamped to 1 s–24 h.
@@ -197,7 +197,8 @@ Expected: the four OpenAI aliases (`luna-272k`, `terra-272k`,
 the highest stable `gpt-luna`/`gpt-terra`/`gpt-sol`/`gpt-astra` catalog
 version; the active Go family aliases `opencode-go/deepseek-flash-300k` and
 `muse-ember-300k` forwarding to the highest stable family version, plus the
-`model-300k` per-model aliases such as `hy4-flash-300k` (`hy-flash-300k` stays
+`model-300k` per-model aliases such as `subq-savant-1.4-free-300k`; `hy4-flash-300k` is
+declared in global config for root/agents (`hy-flash-300k` stays
 disabled); `worker` /
 `worker-300k` sharing one target, distinct names, capped only on
 `worker-300k`. Reloads are covered by the offline unit suite (no network, no
