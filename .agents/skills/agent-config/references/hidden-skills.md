@@ -30,7 +30,7 @@ ID. They are no longer exposed as `/<id>` slash commands by the skill system
 | `tailscale-serve` | expose a local dev server on the tailnet via `tailscale serve` |
 | `visual-goldens` | GUI project should gate unintended visual changes with checked-in golden/baseline images; creating/updating/reviewing golden baselines; a UI diff lacking its golden update |
 | `web-audit` | full live-site audit (SEO, images, performance) → self-contained archive |
-| `project-setup` | new-project setup: conventions, gates, skills marker, conditional icon, CodeGraph for code projects; entered via `/setup` |
+| `project-setup` | new-project setup: conventions, gates, skills marker, conditional icon; entered via `/setup` |
 | `permissions` | OpenCode permission policy: username isolation, secrets, `.env`, external_directory |
 | `update-models` | stale model list, the models refresh/reload command, reviewing or updating the configured models, a model ID about to be written into `opencode.jsonc` (twin + capability gate) |
 | `github-ci-filters` | GitHub Actions `paths`/`paths-ignore` filters; docs-only commits triggering CI; a PR stuck on a pending check (branch-protection trap) |
