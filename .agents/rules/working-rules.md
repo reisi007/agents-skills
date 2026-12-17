@@ -23,10 +23,3 @@ global file stays near-empty. These apply to work in every repository.
   (measured 2026-12-12: an 8 GB Tart VM ran 23.7 h ownerless). A running VM
   costs roughly its configured RAM — check what is already running and its
   footprint (`top -o mem`) before starting another one alongside it.
-- **Advisor escalation:** when stuck — the same error twice, a non-obvious
-  approach, or before declaring a non-trivial task done — consult the
-  `advisor` subagent with an evidence packet (goal, question, what was
-  tried, exact error/output, relevant files) — secrets redacted from the
-  packet first; verify its advice against evidence before applying it
-  (setup: hidden skill `agent-config`, `references/snippets.md` §6, which
-  also names the other-provider model caveat).
