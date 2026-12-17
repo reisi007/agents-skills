@@ -44,8 +44,7 @@ Use one line per duty, not a transcript. Version the kernel in `.agents/rules/`
 linked skill. Neither a standalone rule file nor a skill trigger guarantees delivery.
 
 - Global exception: point to `.agents/rules/working-rules.md`; read it when
-  its topics arise, as OpenCode won't follow the pointer. Inline advisor escalation
-  too (Snippets §6). Since 2026-12-10, omit duplicate CodeGraph guidance
+  its topics arise, as OpenCode won't follow the pointer. Since 2026-12-10, omit duplicate CodeGraph guidance
   (MCP supplies it) and the discontinued question rule.
 - Projects name `.agents/rules/build-verify.md` as kernel and keep only local
   commands. The flow loads via `build-verify`, not a global inline copy.
@@ -71,7 +70,7 @@ Never index or install the hook in `agents-skills` (docs/helpers; removed 2026-1
 
 - Machine: `npm i -g @colbymchenry/codegraph`, clone
   `git@github.com:reisi007/agents-skills.git` under `~/dev`, apply §§1–3
-  including advisor and command copies (create directory first). Only skills
+  including command copies (create directory first). Only skills
   may alternatively symlink `~/.config/opencode/skills` to the repo skill tree.
   For every device and alias change follow `references/new-machine-models.md`:
   reduced windows, OpenAI picker allowlist, plugin-owned aliases and quota fallback.
@@ -119,7 +118,6 @@ Diff what landed (Snippets §5; fresh clone: check all). Report drift and why
 | `.agents/commands/` | Compare contents, copy new/changed templates, remove machine copies of deleted templates only. |
 | `.agents/plugins/*` | Follow `repo-plugins`: absolute repo paths in global `plugins`, remove stale copies/direct `.ts` in global plugins dir, `opencode service restart`, check `opencode plugin list` for `model-allowlist`, `model-300k` and `model-fallback`, verify chains and `/api/model` (four OpenAI aliases 272000/272000, Go aliases enabled, assignments unchanged). Never redeclare plugin aliases. |
 | This skill §§2–3 or related references | Check skill paths, global inline duties and MCP wiring. |
-| Snippets §6 | Reapply `advisor` in global config; sync `working-rules.md` and inline duty. |
 | README setup or `.githooks/` | Repeat affected steps (URL, install, hook path); don't recreate this repo's removed hooks. |
 
 Otherwise no action. After setup changes, `touch ~/.config/opencode/opencode.jsonc`
