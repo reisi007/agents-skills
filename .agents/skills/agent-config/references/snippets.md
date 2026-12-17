@@ -26,25 +26,6 @@ home — never a concrete machine layout. Decisions and wiring rules live in
 // opencode service reloads.
 ```
 
-## 3. CodeGraph global MCP server
-
-```jsonc
-// ~/.config/opencode/opencode.jsonc
-"mcp": {
-  "servers": {
-    "codegraph": {
-      "type": "local",
-      "command": ["codegraph", "serve", "--mcp"],
-      "disabled": false,
-      "codemode": false
-    }
-  }
-},
-```
-
-Merge into the existing `mcp.servers` map — servers already there (e.g. `rea`)
-stay untouched.
-
 ## 4. Commit convention (agents-skills repo)
 
 ```sh

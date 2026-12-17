@@ -40,8 +40,7 @@ Run from the repository root. Every step is idempotent.
 3. **Do not lower a baseline** to make a gate green. A red gate at
    introduction means the repository violates the rule; that is what the
    baseline records.
-4. **Hook.** Append to `.githooks/pre-commit` (never replace an existing
-   CodeGraph hook):
+4. **Hook.** Append to `.githooks/pre-commit` (never replace an existing hook):
 
    ```sh
    # Agent-rule gates — the preset from ratchet.
