@@ -25,7 +25,7 @@ agents-skills/
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)
 │   ├── agent-config/        ← global setup: opencode.jsonc, MCP, skills registration
 │   ├── build-verify/        ← push flow in detail: range review, amend, commit schema, triggered specialist reviews (security/architecture/performance/a11y/UI)
-│   ├── project-setup/  ← new-project bootstrap: AGENTS.md, gates, skills marker, icon, CodeGraph for code projects (/setup)
+│   ├── project-setup/  ← new-project bootstrap: AGENTS.md, gates, skills marker, icon (/setup)
 │   ├── docker-test-image/  ← E2E/CI test image: environment-only, browser version from the lockfile
 │   ├── generated-docs/      ← documentation generated from a source of truth, checked for drift
 │   ├── ghcr-visibility/  ← Container package visibility and pull authorisation: private-package pull failure, too-late login, PATCH-404 trap, fork PRs
@@ -90,7 +90,7 @@ The own slash commands are versioned as templates under `.agents/commands/`; the
 copy, no symlink (skill `agent-config` §1/§5). A `git pull` that adds, changes or
 removes `.agents/commands/*` means the agent refreshes the machine copies (§8).
 
-Afterwards available in **every** OpenCode session. Details & MCP CodeGraph:
+Afterwards available in **every** OpenCode session. Details:
 see skill `agent-config`.
 
 ## Adding skills
@@ -151,11 +151,9 @@ Why the rules in `AGENTS.md` read the way they do — kept out of that file on p
   and the machine is a copy that rots. The failure it catches: a rule file whose
   changed *duty* was not re-inlined into an `AGENTS.md` (no config key delivers
   rule text, so it delivers nothing) and a new skill that does not resolve.
-- **Skills, docs and helper scripts, no CodeGraph.** The `codegraph sync` hook
-  was removed 2026-10-08 because it warned on every commit while indexing
-  nothing. Small versioned helper scripts and templates belong to their skill
-  (`.agents/skills/<id>/scripts/`, `templates/`); this is still not an
-  application-code repository. CodeGraph stays a per-*code*-project tool.
+- **Skills, docs and helper scripts.** Small versioned helper scripts and
+  templates belong to their skill (`.agents/skills/<id>/scripts/`, `templates/`);
+  this is still not an application-code repository.
 - **Ratchet owns the skill-budget baseline and direction; the script counts.**
   The old script held both counting and baseline handling.
 - **GitHub Issues are the only open-work list.** A PR closes an issue; a file
@@ -171,7 +169,7 @@ Why the rules in `AGENTS.md` read the way they do — kept out of that file on p
 ## Related
 
 - `macos-launcher` — CLI/TUI tool in Spotlight/Launchpad via a minimal app bundle (hidden — load by exact ID)
-- `project-setup` — new-project setup incl. CodeGraph for code projects, gates, skills marker and project icon (hidden — load by exact ID; `/setup` command)
+- `project-setup` — new-project setup incl. gates, skills marker and project icon (hidden — load by exact ID; `/setup` command)
 - `agent-config` — global agent configuration (single source of truth) (hidden — load by exact ID)
 
 ## License

@@ -44,31 +44,19 @@ Use one line per duty, not a transcript. Version the kernel in `.agents/rules/`
 linked skill. Neither a standalone rule file nor a skill trigger guarantees delivery.
 
 - Global exception: point to `.agents/rules/working-rules.md`; read it when
-  its topics arise, as OpenCode won't follow the pointer. Since 2026-12-10, omit duplicate CodeGraph guidance
-  (MCP supplies it) and the discontinued question rule.
+  its topics arise, as OpenCode won't follow the pointer.
 - Projects name `.agents/rules/build-verify.md` as kernel and keep only local
   commands. The flow loads via `build-verify`, not a global inline copy.
 
 ## 3. MCP servers
 
-Declare CodeGraph **once globally** (Snippets §3); don't duplicate it in
-projects. Keep project-only servers local (e.g. `nx-mcp` in
+Keep project-only servers local (e.g. `nx-mcp` in
 `angular-material-extended/opencode.json`). Use `opencode mcp add <name> -- <command…>`
 in the project, `--global` for shared servers, `--url` for remote.
-For prompt cost, output limits, rejected wrappers or stale connections,
-read `references/mcp-codegraph.md`.
-
-## 4. CodeGraph per project
-
-Tools require an index at or above the queried path; otherwise use Read/Grep.
-For approved code-project setup, follow `project-setup` and
-`references/mcp-codegraph.md` (init, gitignore, hook, verification).
-CLI: `codegraph status | sync | index | explore | upgrade`.
-Never index or install the hook in `agents-skills` (docs/helpers; removed 2026-10-08).
 
 ## 5. New machine / new project
 
-- Machine: `npm i -g @colbymchenry/codegraph`, clone
+- Machine: clone
   `git@github.com:reisi007/agents-skills.git` under `~/dev`, apply §§1–3
   including command copies (create directory first). Only skills
   may alternatively symlink `~/.config/opencode/skills` to the repo skill tree.
@@ -76,8 +64,7 @@ Never index or install the hook in `agents-skills` (docs/helpers; removed 2026-1
   reduced windows, OpenAI picker allowlist, plugin-owned aliases and quota fallback.
   Then load `project-setup` and `permissions`. Finish with §8's fresh-session check.
 - Project: `/setup` or `project-setup` for AGENTS.md, GitHub Issues, canonical
-  gates, skills marker, conditional icon and CodeGraph for code projects only.
-  Keep portable skills central (§7).
+  gates, skills marker and conditional icon. Keep portable skills central (§7).
 
 ## 6. Commit convention (agents-skills)
 

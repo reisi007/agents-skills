@@ -1,13 +1,13 @@
 ---
 name: Project Setup
-description: 'TRIGGER when scaffolding a new project/repo, when starting work in a repository without a `.codegraph/` directory (code projects), without an `AGENTS.skills.md` marker, or without standard conventions/gates — bootstrap the standard project setup (AGENTS.md + GitHub Issues, canonical gates, skills marker, conditional project icon, CodeGraph for code projects).'
+description: 'TRIGGER when scaffolding a new project/repo, when starting work in a repository without an `AGENTS.skills.md` marker, or without standard conventions/gates — bootstrap the standard project setup (AGENTS.md + GitHub Issues, canonical gates, skills marker, conditional project icon).'
 metadata:
   opencode/autoinvoke: false
 ---
 
 # Project Setup — new-project bootstrap runbook
 
-> **Size note:** over the ~150-line target — the overflow is the CodeGraph runbook detail, the icon rules, and the golden-gate decision lines.
+> **Size note:** over the ~150-line target — the overflow is the icon rules and the golden-gate decision lines.
 
 Every project gets, at scaffold time:
 
@@ -16,20 +16,15 @@ Every project gets, at scaffold time:
 3. Canonical quality gates (skill `project-gates`)
 4. `AGENTS.skills.md` marker
 5. Conditional project icon (§2.6 — only if artwork exists/is intended)
-6. For code projects only: CodeGraph index + pre-commit hook
-7. Skill registration — this skill is registered globally (§2.7)
+6. Skill registration — this skill is registered globally (§2.7)
 
-**Scope by project type.** Code project: all steps incl. CodeGraph + hook.
-Docs/skills/scripts-only repo: skip CodeGraph + hook (indexing no symbols), the rest applies.
-`agents-skills` itself is that case — no `.codegraph/`, no `.githooks/`, do not bootstrap it
-there (reasoning in its `AGENTS.md`). The icon step is conditional/optional for all types (§2.6).
+**Scope by project type.** All steps apply to every project type; the icon step is
+conditional/optional (§2.6). `agents-skills` itself is docs/skills/helpers only — do not
+bootstrap it there (reasoning in its `AGENTS.md`).
 
 ## 1. Why per-project setup is required
 
-- CodeGraph is used via the **CLI** (`codegraph explore|status|sync`) and a **global MCP server**
-  (single source: `agent-config` §3); the CLI needs the `codegraph` binary on `PATH` and a
-  `.codegraph/` index — without one, `codegraph explore` reports "no index" and the agent falls back to grep/read.
-- Conventions, gates and the skills marker likewise only exist per project: without them the
+- Conventions, gates and the skills marker only exist per project: without them the
   first session guesses. ⇒ Do the setup during scaffolding, not "sometime later"; re-running `/setup` is safe (§4).
 
 ## 2. Runbook
@@ -38,33 +33,6 @@ there (reasoning in its `AGENTS.md`). The icon step is conditional/optional for 
 
 - Ensure a git repo exists (`git init` if needed); caught up git history helps
   the index's change detection but is not a prerequisite.
-
-### 2.2 CodeGraph index — code projects only
-
-1. From the repo root: `codegraph init`
-   - Creates `.codegraph/` with `codegraph.db`, daemon files, logs **and** the tracked-able
-     `.codegraph/.gitignore` (`*` + `!.gitignore`) that keeps all index artifacts out of git.
-2. Commit the ignore file so every clone stays clean:
-   `git add .codegraph/.gitignore && git commit -m "chore: codegraph index gitignore" -- .codegraph/.gitignore`
-3. Verify: `codegraph status` (Files/Nodes populated) and
-   `codegraph explore "main"` returns source.
-
-### 2.3 Pre-commit hook (index freshness) — code projects only
-
-1. `mkdir -p .githooks`. If `.githooks/pre-commit` does not exist yet, copy the
-   canonical hook from this skill's `templates/pre-commit.sh`:
-   `cp <skills-repo>/.agents/skills/project-setup/templates/pre-commit.sh .githooks/pre-commit`
-   then `chmod +x .githooks/pre-commit`. If it already exists, keep its content
-   as is — `project-gates` appends its ratchet block to the same file; never
-   overwrite an existing hook.
-2. `git config core.hooksPath .githooks` (local config — set once per clone).
-3. Verify: `git hook run pre-commit` → prints `codegraph: index synced`, exit 0.
-4. **Design: fails open.** Missing CLI or sync error ⇒ warning to stderr, exit 0. Index freshness
-   is a convenience, not a commit gate (codegraph's own hook design: "never block git"). Repos
-   without a `.codegraph/` index (e.g. docs-only) skip silently via `[ -d "$repo_root/.codegraph" ]`.
-5. Do **not** use codegraph's built-in post-* installer (`installGitSyncHook` for `post-commit`/
-   `post-merge`/`post-checkout`): it writes into `.git/hooks/`, which git **ignores** once
-   `core.hooksPath` is set. If post-hooks are needed (e.g. WSL2 without watcher), version them in `.githooks/`.
 
 ### 2.4 Project conventions (AGENTS.md / open-work list)
 
@@ -147,28 +115,18 @@ there (reasoning in its `AGENTS.md`). The icon step is conditional/optional for 
 
 ## 3. Verification checklist
 
-- [ ] (code projects) `codegraph status` shows Files/Nodes (not empty)
-- [ ] (code projects) `git hook run pre-commit` prints `codegraph: index synced`;
-      PATH without codegraph warns and still exits 0; after the gates step the
-      hook still contains both the codegraph sync and the ratchet block
-- [ ] (code projects) `git status` shows `.codegraph/.gitignore` as the only new
-      file below `.codegraph/` (DB/logs/daemon files must NOT appear)
-- [ ] (code projects) `core.hooksPath` = `.githooks` (`git config --get core.hooksPath`)
+
 - [ ] `AGENTS.md` conventions present (language, DoD/tests, gates, docs, E2E tagging)
 - [ ] Gates present: `ratchet check` runs, preset + baseline committed
 - [ ] (GUI projects) golden-gate decision recorded in `AGENTS.md` (deterministic harness? platform + reason); when adopted, baselines committed and gate runs
 - [ ] `AGENTS.skills.md` exists, its `agents-skills-consumed:` matches
       `git -C <skills-repo> rev-parse --short HEAD`, `geprüft am:` is today's date
 - [ ] project icon: existing candidate kept, or assets/app-icon.svg <48KiB square added, or explicitly skipped (no artwork)
-- [ ] Commit 1: `.codegraph/.gitignore` (code projects only); Commit 2: `.githooks/`
-      (code only), `AGENTS.md`, `AGENTS.skills.md`, gates files, icon if added
+- [ ] Commit: `.githooks/`, `AGENTS.md`, `AGENTS.skills.md`, gates files, icon if added
       (open work stays in issues)
 
 ## 4. Maintenance
 
-- CodeGraph CLI: `codegraph status | index | sync | explore | upgrade`.
-- The `.codegraph/` index is maintained by the pre-commit hook and the
-  codegraph daemon. No additional configuration files are needed.
 - `AGENTS.skills.md` is advanced on every `git pull` in the skills repo: build the range from
   `agents-skills-consumed:`, check each touched skill against this project, record the result,
   then move the marker to the new SHA. Format/selection/anti-patterns: skill `skills-marker`.

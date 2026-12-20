@@ -20,8 +20,7 @@
 - English for code, comments, docs, skills and rules. Only our portable skills
   and rules here; project-specific skills stay in their projects. Leave
   third-party packs where installed and untranslated (`agent-config` §7).
-- Keep tests in `tests/<skill>/`, outside `.agents/`. No CodeGraph index,
-  `codegraph init` or pre-commit hook in this skills/docs/helpers repo.
+- Keep tests in `tests/<skill>/`, outside `.agents/`.
 - Measure with `wc -l`: aim for ~60 lines per `.agents/rules/*.md`, ~150 per
   `SKILL.md`. Split rather than pad; drop redundant pointers. Justify overruns,
   move detail to `references/*.md` (uncapped) and say what to read when.
