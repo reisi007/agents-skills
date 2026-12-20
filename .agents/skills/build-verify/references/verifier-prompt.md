@@ -1,6 +1,7 @@
 # Verifier prompt — Step 4
 
-Dispatch a fresh non-author at the model's highest variant. Run [triggered
+Dispatch a fresh non-author on the default model and its configured variant
+(never a pinned higher tier). Run [triggered
 specialists](specialist-reviews.md) alongside the general verifier, never
 instead. Use the same range and contract. Send the filled block, not the
 conversation or just an issue number. On redo substitute the round block below.

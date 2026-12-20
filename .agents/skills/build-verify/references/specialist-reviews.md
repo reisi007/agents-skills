@@ -24,7 +24,7 @@ route or state this change doesn't reach). No fit → capture.
 
 ## Dispatch
 
-For each code area use a fresh non-author session at the highest variant.
+For each code area use a fresh non-author session on the default model and its configured variant.
 In the [shared first or redo prompt](verifier-prompt.md), replace `General:`
 through `Specialists triggered:` with this block **and the matching section
 below**, including checklist and traps but not Sources:
