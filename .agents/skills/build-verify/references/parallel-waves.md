@@ -138,7 +138,7 @@ edited gate. In the cherry-pick order the gate commit lands first.
   in a wave tree while the integration gate runs — CPU oversubscription turns
   timings into noise and budgets into fiction.
 - Preserve the build-verify order at the integration level: a **fresh verifier
-  in the highest variant** over the combined range `origin/main...HEAD`
+  on the default model and its configured variant** over the combined range `origin/main...HEAD`
   (contract in [`verifier-prompt.md`](verifier-prompt.md)), footer rewrite on
   the integration head, then push, then watch CI on the exact SHA. Per-wave
   review would re-check states that integration immediately supersedes.

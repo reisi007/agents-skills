@@ -80,8 +80,9 @@ Reviews dispatch together; gates stay sequential (Rule 8). Read the trigger tabl
 
 Use fresh reviewers every round so they don't inherit the author's assumptions.
 Only a builder fixing its own work on the same task may resume a session.
-Use the model's **highest reasoning variant** (`#max` where available), never
-the default, for each verifier (user rule 2026-12-10).
+Use the session's **default model and its configured variant**, never a pinned
+higher tier and never an explicit per-model override (Astra: Standard, not Max;
+user rule 2026-12-20).
 
 ## Step 5 — redo after CHANGES REQUIRED
 
