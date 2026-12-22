@@ -27,11 +27,16 @@
         "description": "the counted scope is every directory under `.agents/skills/` that holds a `SKILL.md`; a skill whose frontmatter carries `metadata.opencode/autoinvoke: false` is hidden and does not count, but its frontmatter is still validated. The count is the number of advertised skills — each one puts its description into every session's system prompt",
         "count": { "command": ["node", "scripts/skill-budget.mjs", "advertised-skills"] }
       },
+      // Deliberate exception (#131): the description budget is a fixed ceiling
+      // while trigger-rich descriptions are in place; a ratchet would tighten
+      // the restored headroom away on the next green check. See the reasons in
+      // ratchet.baseline.json before raising it again.
       "description-chars-total": {
         "class": "context cost of the advertised skill catalog",
         "incident": "prevention: no recorded breach — the budget was pinned by the old script before this rule",
         "unit": "characters",
         "direction": "ceiling",
+        "baseline": "fixed",
         "tier": "fast",
         "description": "the counted scope is the delivered description of every advertised skill: the frontmatter value after quotes and escapes are resolved, as the model receives it; hidden skills are excluded. The count is the sum over the advertised catalog",
         "count": { "command": ["node", "scripts/skill-budget.mjs", "description-chars-total"] }
@@ -41,6 +46,7 @@
         "incident": "prevention: no recorded breach — the budget was pinned by the old script before this rule",
         "unit": "characters",
         "direction": "ceiling",
+        "baseline": "fixed",
         "tier": "fast",
         "description": "the counted scope is the delivered description of every advertised skill; hidden skills are excluded. The count is the length of the longest single description, so one runaway description cannot hide behind the total",
         "count": { "command": ["node", "scripts/skill-budget.mjs", "description-chars-max"] }
