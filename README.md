@@ -30,6 +30,7 @@ agents-skills/
 │   ├── generated-docs/      ← documentation generated from a source of truth, checked for drift
 │   ├── ghcr-visibility/  ← Container package visibility and pull authorisation: private-package pull failure, too-late login, PATCH-404 trap, fork PRs
 │   ├── github-ci-filters/   ← GitHub Actions `paths-ignore`: docs-only commits skip the pipeline
+│   ├── github-deploy/      ← hidden: GitHub Actions → public GHCR images → deploy-agent rollout via OIDC (stack name, allowlist, 403/409 codes)
 │   ├── laravel/             ← Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint)
 │   ├── macos-launcher/      ← hidden: CLI/TUI tool in Spotlight/Launchpad via a minimal ~/Applications/<Name>.app
 │   ├── macos-vm-ui-testing/ ← hidden: headless Tart VM + AX driver for testing any macOS .app UI without touching the host
