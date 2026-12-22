@@ -38,10 +38,10 @@ metadata:
 
 ## Repository side
 
-- Keep dev and prod compose apart. Dev: root `compose.yaml`, may build locally,
-  internal networks. Prod: `deploy/compose.yaml`, GHCR images, external edge
-  network (e.g. `edge: {external: true, name: webnet}`). Only the prod file is the
-  deploy target.
+- Keep dev and prod compose apart. Dev: a name outside the detection set (e.g.
+  `compose.dev.yaml`), may build locally, internal networks. Prod:
+  `deploy/compose.yaml`, GHCR images, external edge network (e.g.
+  `edge: {external: true, name: webnet}`). Only the prod file is the deploy target.
 - Release workflow: a matrix over **every** service, pushing
   `ghcr.io/<owner>/<repo>/<service>:<tag>`. The tag must exist for every service
   the prod compose references, else `docker compose pull` fails on the first
@@ -75,14 +75,16 @@ metadata:
 - Allowlist `/etc/deploy-agent/allowed.repos`:
   `<owner>/<repo> [compose-path] [env-required]`, one entry per line. `owner/*`
   wildcard allowed; an exact entry wins. The stack name never appears there.
-- ALWAYS pin the compose path when the repo also has a root `compose.yaml`.
-  Detection order, first hit wins: `compose.yaml`, `compose.yml`,
-  `docker-compose.yaml`, `docker-compose.yml`, then `deploy/compose.yaml`,
-  `deploy/compose.yml`, `deploy/docker-compose.yaml`, `deploy/docker-compose.yml`
-  — otherwise the dev stack is deployed.
-- A pinned compose path needs an existing mirror `/srv/deploy-agent/mirrors/<stack>`:
-  the agent only auto-clones when no compose path is set, otherwise `409
-  mirror_missing`.
+- Follow the repo convention: keep exactly one deployable file in the candidate
+  set. If a dev compose exists, rename it (e.g. `compose.dev.yaml`) so detection
+  finds `deploy/compose.yaml`. Detection order, first hit wins: `compose.yaml`,
+  `compose.yml`, `docker-compose.yaml`, `docker-compose.yml`, then the same four
+  under `deploy/` — a root dev file otherwise shadows the prod file.
+- Pin the compose path only as an exception (a repo that cannot rename its dev
+  file): `<owner>/<repo> <path>`. Never on an `owner/*` line (it would apply to
+  every repo of the owner). The request body is `{stack, image_tag}` only.
+- A pinned path needs an existing mirror `/srv/deploy-agent/mirrors/<stack>`:
+  auto-clone happens only without a compose path, otherwise `409 mirror_missing`.
 - `env-required` makes a missing `.env` fail early (`409 env_missing`) instead of
   interpolating silently. `.env` must be a regular file (no symlink →
   `env_unsafe`), not group/world-writable (`env_insecure`), ideally `root:root`
@@ -108,7 +110,7 @@ metadata:
 | 403 `repository_not_allowed` | no allowlist entry | add the allowlist line |
 | 403 `ref_not_allowed` / `workflow_not_allowed` / `event_not_allowed` | deploy only from main / expected workflow/event | use the documented trigger |
 | 409 `unknown_sha` / `sha_not_on_main` | commit not on main or stale mirror | deploy a main commit |
-| 409 `compose_missing` | no candidate path | pin the compose path |
+| 409 `compose_missing` | no candidate path | add/rename so a candidate exists (or pin the path) |
 | 409 `env_missing` | `.env` missing under `env-required` | create `.env` first |
 | 409 `env_unsafe` / `env_insecure` | symlink or group/world-writable | regular file, `root:root 0600` |
 | 409 `busy` / `volume_conflict` | parallel deploy / volume name collision | wait / check volume names |
@@ -118,7 +120,7 @@ metadata:
 | 400 `invalid_stack` / 429 `rate_limited` | name not derivable (e.g. repo with `.`) / too many deploys | valid repo name / wait |
 | pull `unauthorized` or manifest unknown | private package or missing tag | `ghcr-visibility` / push the tag |
 | deploy `204` but app 502 | dead upstream or wrong network | check Caddy/edge |
-| wrong compose deployed | root dev compose detected | exact allowlist entry with the prod path |
+| wrong compose deployed | root dev compose detected | rename the dev compose (or pin the prod path) |
 
 ## Verify
 
