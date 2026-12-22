@@ -1,6 +1,6 @@
 ---
 name: Build Verify Flow
-description: 'Use from the START of commissioned git changes for commit/push, including TODOs. Covers delegation, commit messages, range review, redo, amend vs new, milestones and CI. Not research, questions or throwaway trials.'
+description: 'Use from the START of any commissioned git change that will be committed or pushed, not only on verify: size check and Kleinheits-Ausnahme, builder delegation, commit message, review of the whole unpushed range, --amend vs a new commit, redo after CHANGES REQUIRED (nach-verify), TODO work, milestone reviews, push and CI watch. NOT for research, questions, reading, or throwaway experiments.'
 ---
 
 # Build Verify — pull, implement, commit, review, push
