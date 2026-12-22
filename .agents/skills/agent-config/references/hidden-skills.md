@@ -4,7 +4,7 @@
 > skills are hidden (`metadata.opencode/autoinvoke: false`). Load by exact ID via `/skills`,
 > `@<id>`, or the `skill` tool.
 
-24 situational skills carry `metadata.opencode/autoinvoke: false`: they are
+25 situational skills carry `metadata.opencode/autoinvoke: false`: they are
 **not** in the model's advertised list, but stay registered and load by exact
 ID. They are no longer exposed as `/<id>` slash commands by the skill system
 (§1) — the repo's own command templates (`update-models`, `security-review`,
@@ -15,6 +15,7 @@ ID. They are no longer exposed as `/<id>` slash commands by the skill system
 | `docker-test-image` | E2E/CI test image bakes the environment only; browser version from the lockfile |
 | `generated-docs` | documentation generated from a source of truth and checked for drift |
 | `ghcr-visibility` | job-level `container:` pull fails `unauthorized` / job dies exit 125 / package visibility |
+| `github-deploy` | GitHub-driven deploy: Actions pushes public GHCR images, deploy-agent rolls out via OIDC; stack name, allowlist, compose-path selection, 403/409 codes |
 | `laravel` | Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint) |
 | `macos-launcher` | CLI/TUI tool in Spotlight/Launchpad via a minimal `~/Applications/<Name>.app` |
 | `macos-vm-ui-testing` | macOS desktop app launched, inspected, controlled or tested via screenshots/Accessibility in an isolated Tart VM without touching host windows or focus; configuring/debugging that Tart VM setup |
