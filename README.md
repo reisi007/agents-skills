@@ -65,15 +65,16 @@ startup text separately from the body and references used on a given path.
 ## CI — the skill budget (ratchet)
 
 Ratchet enforces three ceilings on advertised skills: count (2), total delivered
-description characters (330), and longest description (214). These are
+description characters (678), and longest description (392). These are
 proxies, not token counts; they exclude names, IDs, markup and bodies. The same binary
 runs the canonical agent rules in every project (`project-gates`). Hidden skills
 (`opencode/autoinvoke: false`) are excluded. Install the binary from the
 ratchet-cli releases, run `ratchet check` locally and `ratchet report
 --format md` for the table. `ratchet baseline update` pays a ceiling down;
 deliberate growth uses
-`ratchet baseline raise --rule <id> --value <n> --reason "<why>"`. The
-`ratchet.baseline.json` file is machine-written. The check runs on every PR;
+`ratchet baseline raise --rule <id> --value <n> --reason "<why>"`; a rule raised
+on purpose is pinned with `"baseline": "fixed"` so the next green check cannot
+tighten it back. The `ratchet.baseline.json` file is machine-written. The check runs on every PR;
 the ruleset also requires the branch to be up to date before the squash merge.
 
 ## Installation / registration (once per machine)
