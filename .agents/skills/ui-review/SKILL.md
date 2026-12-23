@@ -1,6 +1,6 @@
 ---
 name: UI Review
-description: 'Use for UI/UX review or improvement, screenshot requests, or checking an app''s visual state (web or native): capture views with the project harness, read the screenshots, report findings with severities, fix and re-verify. Not for functional tests or a full live-site audit (web-audit).'
+description: 'UI/UX review, improvement, screenshot requests or checking the visual state of an app (web or native): capture views × states, vision-analyze against a checklist (model is vision-capable), trace flows, verify verdicts, then let findings drive fixes. Not for functional tests or a live-site audit (web-audit).'
 ---
 
 # UI Review — repeatable visual QA loop
