@@ -18,8 +18,9 @@ metadata:
   `{stack, image_tag}` to the deploy-agent `/v1/deploy`. No SSH key, no long-lived
   secret.
 - The agent derives the stack from the repository claim: `<owner>_<repo>`,
-  lowercase (`all-the-rest/openchat` → `all-the-rest_openchat`). The `stack` in the
-  body must equal it exactly.
+  lowercase, dots in the repo name as `-` (`a/b.c` → `a_b-c`; the stack must be a
+  Compose project name). The body `stack` must equal it exactly; two entries
+  that normalize to one stack are rejected when the allowlist loads.
 - The agent fetches `main` into its mirror
   (`git fetch --prune origin +refs/heads/main:refs/heads/main`), requires the OIDC
   commit to be on `main`, reads the compose file via `git show <sha>:<path>` (no
@@ -117,7 +118,7 @@ metadata:
 | 409 `mirror_missing` / `mirror_mismatch` / `fetch_failed` | no mirror for a pinned path, wrong origin or failed fetch | create/verify the mirror, check its origin |
 | 409 `compose_override_present` / `unsafe_compose_target` | override file or unsafe target in the stack dir | remove it / fix the target |
 | 403 `self_deploy_denied` | target dir is the agent itself | deploy another stack |
-| 400 `invalid_stack` / 429 `rate_limited` | name not derivable (e.g. repo with `.`) / too many deploys | valid repo name / wait |
+| 400 `invalid_stack` / 429 `rate_limited` | name not derivable (empty segment, more than two segments) / too many deploys | valid repo name / wait |
 | pull `unauthorized` or manifest unknown | private package or missing tag | `ghcr-visibility` / push the tag |
 | deploy `204` but app 502 | dead upstream or wrong network | check Caddy/edge |
 | wrong compose deployed | root dev compose detected | rename the dev compose (or pin the prod path) |
