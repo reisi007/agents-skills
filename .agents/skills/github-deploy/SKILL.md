@@ -102,6 +102,13 @@ metadata:
 - One stack directory and one `.env` per project. A legacy manual stack dir
   drifts: disable it (old manual stacks often still contain `build:` and would
   build on `up`).
+- Ownership marker: the agent writes `/opt/stacks/<stack>/.deploy-repository`
+  (the repository) on the first deploy and never overwrites it. A stack dir that
+  already has files but no marker is a conflict (`409 stack_conflict`, no
+  auto-adopt), and so is a deploy or Env-Admin call whose marker names another
+  repository. After creating a stack dir by hand (migration, `.env` before the
+  first deploy) set it yourself:
+  `printf '%s\n' '<owner>/<repo>' > /opt/stacks/<stack>/.deploy-repository`.
 
 ## Failure table
 
@@ -115,6 +122,7 @@ metadata:
 | 409 `env_missing` | `.env` missing under `env-required` | create `.env` first |
 | 409 `env_unsafe` / `env_insecure` | symlink or group/world-writable | regular file, `root:root 0600` |
 | 409 `busy` / `volume_conflict` | parallel deploy / volume name collision | wait / check volume names |
+| 409 `stack_conflict` | stack dir owned by another repo, non-empty without marker, or Env-Admin marker mismatch | set/fix `/opt/stacks/<stack>/.deploy-repository` (owner only) |
 | 409 `mirror_missing` / `mirror_mismatch` / `fetch_failed` | no mirror for a pinned path, wrong origin or failed fetch | create/verify the mirror, check its origin |
 | 409 `compose_override_present` / `unsafe_compose_target` | override file or unsafe target in the stack dir | remove it / fix the target |
 | 403 `self_deploy_denied` | target dir is the agent itself | deploy another stack |
