@@ -5,12 +5,12 @@
       "value": 2
     },
     "description-chars-max": {
-      "value": 392,
-      "reason": "Restore trigger-rich descriptions (#131): build-verify states when it loads and what it covers; 392 chars is still below the 403 it had before #111."
+      "value": 403,
+      "reason": "Restore exact pre-#111 TRIGGER descriptions for advertised skills (#141); 403 was the long-standing build-verify ceiling before #111."
     },
     "description-chars-total": {
-      "value": 678,
-      "reason": "Restore trigger-rich descriptions for the two advertised skills (#131): 678 chars total, below the pre-#111 total of 688."
+      "value": 688,
+      "reason": "Restore exact pre-#111 TRIGGER descriptions for advertised skills (#141); 688 was the pre-#111 total."
     },
     "gates-untouched": {
       "value": 0

@@ -66,7 +66,7 @@ startup text separately from the body and references used on a given path.
 ## CI — the skill budget (ratchet)
 
 Ratchet enforces three ceilings on advertised skills: count (2), total delivered
-description characters (678), and longest description (392). These are
+description characters (688), and longest description (403). These are
 proxies, not token counts; they exclude names, IDs, markup and bodies. The same binary
 runs the canonical agent rules in every project (`project-gates`). Hidden skills
 (`opencode/autoinvoke: false`) are excluded. Install the binary from the
