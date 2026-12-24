@@ -39,15 +39,17 @@ listed in `providerIDs`, be a real catalog model
 `limit` to `{ ...source.limit, context: contextCap }` (other limits preserved)
 and `enabled: true`.
 
-`sanitizeName` removes case-insensitive word `latest`, dotted and standalone
-version tokens (`V4.1`, `1.4`, `V4`, `GPT-5`), release stamps (`1214`, `1017`),
-and compact embedded markers on tokens with at least two leading letters
-(`Hy4` → `Hy`), then collapses repeats and trims.
+`sanitizeName` removes case-insensitive word `latest`, dotted versions attached
+to a letter word (`Hy4.1` → `Hy`), dotted and standalone version tokens
+(`V4.1`, `1.4`, `V4`, `GPT-5`), release stamps (`1214`, `1017`), and compact
+embedded markers on tokens with at least two leading letters (`Hy4` → `Hy`),
+then canonicalizes `Hy Flash` (tolerating a dangling dot/space from stale labels)
+and collapses repeats and trims.
 Single-letter identity names such as `o3` (and `o3-mini`) are deliberately
 preserved instead of being stripped. Tier/safety markers (`Free`, `Contributor`)
-and special alias names (`Worker`) are protected. `DeepSeek V4.1 Flash 1214`
-becomes `DeepSeek Flash`, so the alias label is `DeepSeek Flash (300k)`;
-`Hy4 Flash` becomes `Hy Flash`, so its label is `Hy Flash (300k)`.
+are protected. `DeepSeek V4.1 Flash 1214` becomes `DeepSeek Flash`, so the alias
+label is `DeepSeek Flash (300k)`; `Hy4.1 flash` and `Hy4 Flash` both become
+`Hy Flash`, so the label is `Hy Flash (300k)`.
 
 `Contributor` is a protected marker: it signals training on contributor data
 and is never removed. If the catalog name drops it but the model ID carries it
@@ -68,7 +70,7 @@ becomes `Big Pickle (200k)`. The window formatter uses exact multiples of
 `1048576`/`1000000` (`M`) or `1000` (`k`), otherwise rounds to the nearest `k`.
 `sanitizeName` strips a trailing ` (…k)` / ` (…M)` marker only so the original's
 actual window can be re-appended idempotently; alias labels keep their context
-variant meaning (`Hy Flash (300k)`, `Worker (300k)`). Aliases
+variant meaning (`Hy Flash (300k)`, `DeepSeek Flash (300k)`). Aliases
 (`id !== modelID`), disabled models, model IDs, limits, forwarding, costs and
 role assignments are never touched. This also keeps hidden older concrete
 models (disabled by `model-allowlist` when a family advances or a prerelease is
@@ -94,11 +96,8 @@ alias from `model-allowlist`. Global config may reference
 `opencode-go/hy-flash-300k` as a `model` string, but must not define it (or
 any plugin-owned alias) under `providers.*.models`.
 
-The dynamic `worker-300k` alias is not counted as coverage: its target changes
-with peak rules, so when no static alias covers a target such as `hy4-flash`,
-`model-300k` still creates the static `hy4-flash-300k`. The active family
-alias `hy-flash-300k` does cover `hy4-flash` by target ID, so in that case the
-duplicate direct `hy4-flash-300k` row is suppressed. All `-300k` aliases are
+The active family alias `hy-flash-300k` covers `hy4-flash` by target ID, so no
+duplicate direct `hy4-flash-300k` row is planned. All `-300k` aliases are
 plugin-owned and must never be declared manually in the global config.
 Register this plugin after `model-allowlist` so its per-provider dedupe sees
 the family aliases.

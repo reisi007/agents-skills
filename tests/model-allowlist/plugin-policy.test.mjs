@@ -72,7 +72,7 @@ const MODELS = [
 ];
 
 test("config.json: one openai policy with four aliases and 272000 caps", () => {
-  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
+  assert.deepEqual(Object.keys(CONFIG), ["policies", "familyAliases"]);
   assert.deepEqual(Object.keys(CONFIG.policies), ["openai"]);
   const policy = CONFIG.policies.openai;
   assert.deepEqual(policy.enabled, [
@@ -88,8 +88,7 @@ test("config.json: one openai policy with four aliases and 272000 caps", () => {
     "sol-272k": { context: 272000, input: 272000 },
     "astra-272k": { context: 272000, input: 272000 },
   });
-  // The worker targets live under the separate top-level `worker` key, not in
-  // any policy: applyPolicy still leaves every opencode-go model untouched.
+  // Only OpenAI has a policy: applyPolicy leaves every opencode-go model untouched.
   assert.ok(!JSON.stringify(CONFIG.policies).includes("opencode-go"));
 });
 

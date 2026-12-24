@@ -6,7 +6,6 @@ import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
 
 import {
-  applyWorkerAliases,
   compareVersions,
   versionTuple,
 } from "../../.agents/plugins/model-allowlist/policy.mjs";
@@ -99,8 +98,11 @@ function fakeProviderEditor(catalog) {
 const silent = () => {};
 
 test("config.json owns seven provider/family rules; arrays are the shipped ones", () => {
-  assert.deepEqual(Object.keys(CONFIG), ["policies", "worker", "familyAliases"]);
-  assert.equal(CONFIG.familyAliases.quotaUrl, CONFIG.worker.rulesUrl);
+  assert.deepEqual(Object.keys(CONFIG), ["policies", "familyAliases"]);
+  assert.equal(
+    CONFIG.familyAliases.quotaUrl,
+    "https://ocgo-pricing.all-the.rest/data/latest.json",
+  );
   assert.deepEqual(Object.keys(FAMILIES), [
     "openai/gpt-luna",
     "openai/gpt-terra",
@@ -468,17 +470,15 @@ test("visibility hides older versions, keeps latest at full context and same-ver
   assert.equal(editor.getModel("openai", "sol-272k").enabled, true);
 });
 
-test("family target advance retargets aliases, hides old latest and keeps worker functional", async () => {
+test("family target advance retargets aliases and hides old latest", async () => {
   const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash"),
     model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
   ]);
   let targets = selectFamilyTargets(familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set());
-  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
   applyFamilyAliases(editor, TEST_CONFIG, targets);
   assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy4-flash");
-  assert.equal(editor.getModel("opencode-go", "worker").modelID, "hy4-flash");
 
   editor.add(model("opencode-go", "hy5-flash", "hy-flash"));
   editor.add(model("opencode-go", "deepseek-v5-flash", "deepseek-flash"));
@@ -487,7 +487,6 @@ test("family target advance retargets aliases, hides old latest and keeps worker
   );
   assert.equal(targets["hy-flash-300k"], "opencode-go/hy5-flash");
   assert.equal(targets["deepseek-flash-300k"], "opencode-go/deepseek-v5-flash");
-  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
   applyFamilyAliases(editor, TEST_CONFIG, targets);
   assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy5-flash");
   assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
@@ -495,20 +494,6 @@ test("family target advance retargets aliases, hides old latest and keeps worker
   assert.equal(editor.getModel("opencode-go", "deepseek-v4.1-flash").enabled, false);
   assert.equal(editor.getModel("opencode-go", "hy5-flash").enabled, true);
   assert.equal(editor.getModel("opencode-go", "deepseek-v5-flash").enabled, true);
-
-  // The configured worker peak target hy4-flash is now hidden, but both worker
-  // aliases remain selectable and forward to it; replay after hiding still works.
-  for (const [alias, context] of [["worker", undefined], ["worker-300k", 300000]]) {
-    const draft = editor.getModel("opencode-go", alias);
-    assert.equal(draft.enabled, true, alias);
-    assert.equal(draft.modelID, "hy4-flash", alias);
-    if (context) assert.equal(draft.limit.context, context);
-  }
-  applyWorkerAliases(editor, TEST_CONFIG, TEST_CONFIG.worker.targets.peak);
-  assert.equal(editor.getModel("opencode-go", "worker").enabled, true);
-  assert.equal(editor.getModel("opencode-go", "worker-300k").enabled, true);
-  assert.equal(editor.getModel("opencode-go", "worker-300k").modelID, "hy4-flash");
-  assert.equal(editor.getModel("opencode-go", "hy4-flash").enabled, false);
 });
 
 test("visibility fails open on ambiguous, stale or missing targets", async () => {
@@ -558,7 +543,7 @@ test("family runtime keeps last quota evidence on a failed refresh", async () =>
   assert.deepEqual([...runtime.freeIDs], [], "withdrawn evidence clears the route");
 });
 
-test("plugin setup owns aliases, never switches sessions and reloads only on change", async () => {
+test("plugin setup fetches quota evidence once, owns aliases and schedules no wake", async () => {
   const { familyCandidates, selectFamilyTargets } = await pluginModule();
   const plugin = (await import(INDEX)).default;
   assert.equal(plugin.id, "model-allowlist");
@@ -576,35 +561,39 @@ test("plugin setup owns aliases, never switches sessions and reloads only on cha
 
   const originalFetch = globalThis.fetch;
   const originalSetTimeout = globalThis.setTimeout;
-  const originalClearTimeout = globalThis.clearTimeout;
   const timers = [];
-  let requests = 0;
-  let modelReloads = 0;
-  globalThis.fetch = async () => {
-    requests++;
-    return { ok: true, status: 200, json: async () => ({ peakRules: {} }) };
-  };
-  globalThis.setTimeout = (fn, ms) => { const t = { fn, ms }; timers.push(t); return t; };
-  globalThis.clearTimeout = silent;
-  try {
-    const modelEditor = {
-      list: () => [],
-      update: silent,
+  const urls = [];
+  let reloads = 0;
+  globalThis.fetch = async (url, options) => {
+    urls.push(url);
+    assert.ok(options?.signal instanceof AbortSignal, "bounded fetch");
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ freeModels: [] }),
     };
+  };
+  globalThis.setTimeout = (fn, ms) => { timers.push({ fn, ms }); return timers.length; };
+  try {
+    let modelTransform;
     let providerTransform;
     const ctx = {
       // No session property anywhere: a session.switchModel call would throw.
-      model: { transform: async () => {}, reload: async () => { modelReloads++; } },
+      model: {
+        transform: async (fn) => { modelTransform = fn; fn({ list: () => [], update: silent }); },
+        reload: async () => { reloads++; },
+      },
       provider: {
         transform: async (fn) => { providerTransform = fn; fn(editor); },
-        reload: async () => { providerTransform(editor); },
+        reload: async () => { reloads++; providerTransform(editor); },
       },
     };
-    const cleanup = await plugin.setup(ctx);
-    assert.equal(requests, 1, "one bounded setup fetch, reused for quota evidence");
+    assert.equal(await plugin.setup(ctx), undefined, "setup returns no cleanup/timer hook");
+    assert.deepEqual(urls, [CONFIG.familyAliases.quotaUrl], "one quota document fetch");
+    assert.equal(typeof modelTransform, "function", "applyPolicy runs on model.transform");
+    assert.equal(timers.length, 0, "no periodic wake or timer");
+    assert.equal(reloads, 0, "no provider/model reload");
     assert.deepEqual(editor.updates, [
-      "opencode-go/worker",
-      "opencode-go/worker-300k",
       "openai/luna-272k",
       "openai/terra-272k",
       "openai/sol-272k",
@@ -636,26 +625,28 @@ test("plugin setup owns aliases, never switches sessions and reloads only on cha
     assert.equal(editor.getModel("openai", "astra-272k").limit.context, 272000);
     assert.equal(editor.getModel("openai", "sol-272k").name, "Sol (272k)");
     assert.equal(editor.getModel("openai", "astra-272k").name, "Astra (272k)");
-    assert.equal(timers.length, 1, "one daily wake, no per-minute polling");
-    assert.ok(timers[0].ms >= 1000 && timers[0].ms <= 86400000);
-    // A newer catalog version arriving after setup is discovered at the next
-    // scheduled refresh; the alias and model list update without polling.
-    editor.add(model("opencode-go", "deepseek-v5-flash", "deepseek-flash"));
-    await timers[0].fn();
-    assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
-    assert.equal(editor.getModel("opencode-go", "deepseek-v4.1-flash").enabled, false);
-    assert.equal(editor.getModel("opencode-go", "deepseek-v5-flash").enabled, true);
-    assert.equal(requests, 2, "one tracker fetch per scheduled wake");
-    assert.equal(modelReloads, 1, "reload model listing only for a changed target");
-    // A failed source refresh keeps the last valid target and does not reload.
-    globalThis.fetch = async () => ({ ok: false, status: 503, json: async () => ({}) });
-    await timers[1].fn();
-    assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
-    assert.equal(modelReloads, 1, "no extra model reload after a failed refresh");
-    cleanup();
   } finally {
     globalThis.fetch = originalFetch;
     globalThis.setTimeout = originalSetTimeout;
-    globalThis.clearTimeout = originalClearTimeout;
+  }
+});
+
+test("plugin setup survives a failed quota fetch without throwing", async () => {
+  const plugin = (await import(INDEX)).default;
+  const originalFetch = globalThis.fetch;
+  let requests = 0;
+  globalThis.fetch = async () => {
+    requests++;
+    return { ok: false, status: 503, json: async () => ({}) };
+  };
+  try {
+    const ctx = {
+      model: { transform: async () => {} },
+      provider: { transform: async () => {} },
+    };
+    assert.equal(await plugin.setup(ctx), undefined);
+    assert.equal(requests, 1);
+  } finally {
+    globalThis.fetch = originalFetch;
   }
 });

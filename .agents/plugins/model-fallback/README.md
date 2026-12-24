@@ -97,7 +97,7 @@ a routable same-provider hop does not.
 
 ## Interaction with `model-allowlist`
 
-Aliases created by `model-allowlist` (`astra-272k`, `worker`,
+Aliases created by `model-allowlist` (`astra-272k`, `sol-272k`,
 `deepseek-flash-300k`, …) — including the plugin-owned `hy-flash-300k` fixed
 300k Hy default (`Hy Flash (300k)`, currently forwarding to Hy4) — and
 per-model `-300k` aliases from `model-300k` (such as

@@ -117,16 +117,6 @@ preference-meeting models as "worth trying" — all gates apply. Cross-check CC 
 shared families. Inputs (config + `jq` recipe, preferences schema) and the full
 procedure: `references/pricing.md`; endpoints: `references/data-sources.md`.
 
-**Before recommending a concrete model ID for a workload that should ride
-peak/off-peak windows**, check whether the plugin-owned `worker` / `worker-300k`
-aliases already satisfy the need: their timing comes from runtime model data with
-an explicit `config.json` fallback and no built-in default schedule. Their
-reasoning effort follows the selected slot through a configurable
-`low`/`medium`/`high` variant map whose default is `medium`. Never
-propose changing those aliases in global config or moving root/`agents.<role>.model`
-to follow a window. This is a recommendation only — never edit `opencode.jsonc`
-unless explicitly asked.
-
 ## Output format
 
 Summary first (e.g. "KEEP" or "REPLACE needed"), then one row per configured model
@@ -151,12 +141,8 @@ Variants are allowed and configurable. `variant` is its own `AgentConfig`
 field; do not encode it in the model ID (set `model` to the catalog model under
 the chosen provider plus a supported variant, not a `#<variant>` suffix). Not
 every model has variants — check the `models` tool (`query` + `all: true`) before
-configuring one. The repo plugin's worker aliases carry a configurable
-`low`/`medium`/`high` map keyed by the selected target slot, with `medium` as
-the default; a manual pick stays possible via `/model` variant cycling or a
-per-call qualified reference (`opencode-go/worker#low`,
-`opencode-go/worker#medium` or `opencode-go/worker#high`). Configure that map in
-the plugin's `config.json`, never in global config (hidden `repo-plugins` skill).
+configuring one. Variants stay selectable via `/model` variant cycling or a
+per-call qualified reference.
 
 **Capping a window.** A window far larger than the work needs compacts late and lets
 the transcript drift. Cap it with an **alias** — `providers.<provider>.models.<id>-<cap>k`,
@@ -184,19 +170,6 @@ snippet, white/blacklist recipe, verification and a prompt for new devices live
 in `references/provider-allowlist.md` (`.agents/plugins/model-allowlist/`,
 including its installation README; loaded directly via the global `plugins`
 array so repo updates take effect). Re-verify after every OpenCode upgrade.
-
-**Time-aware worker aliases (repo plugin).** The same versioned plugin owns two
-plugin-owned aliases whose forwarding target follows the applicable peak/off-peak
-windows read at runtime from the versioned model data's `peakRules` (mapped from
-the configured off-peak target ID or the shipped `worker.ruleKey`
-`deepseekv4.1flash1214`; shipped targets `opencode-go/deepseek-v4.1-flash`
-off-peak / `opencode-go/hy4-flash` peak); an explicit `config.json` schedule is a
-fallback only and there is no built-in default schedule — with neither source
-both aliases keep the off-peak target. They are the stable choice for a worker
-workload, so the user does not switch models manually, and they are **not**
-declared in global `opencode.jsonc` (the overlay would pin their target).
-Installation and verification: the hidden `repo-plugins` skill (load by exact
-ID); cap and target detail: `references/context-caps.md`.
 
 ## Applying changes (only when the user asks)
 

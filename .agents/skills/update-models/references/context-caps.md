@@ -38,7 +38,7 @@ A manually declared alias (not plugin-owned) looks like:
 The configured root/agent 300k alias is `opencode-go/hy-flash-300k`, capped
 at **300,000**: it is the plugin-owned family alias (`Hy Flash (300k)`,
 currently forwarding to Hy4) from `model-allowlist`, and the fixed Hy 300k
-default — it does not follow the time-aware `worker` schedule. Global config
+default. Global config
 may reference `opencode-go/hy-flash-300k` as a `model` string, but must not
 define it (or any plugin-owned alias) under `providers.*.models` — the late
 config overlay would pin its `modelID`. `model-300k` creates the other
@@ -46,9 +46,7 @@ config overlay would pin its `modelID`. `model-300k` creates the other
 context, such as `opencode/muse-ember-1.1-free-300k`; all shipped `-300k`
 aliases are plugin-owned. Its target-ID dedupe skips a duplicate direct
 `hy4-flash-300k` alias because the family alias `hy-flash-300k` already covers
-`hy4-flash` (the dynamic `worker-300k` is not counted as coverage, so a
-static `hy4-flash-300k` is still created when no family alias covers that
-target). The other 300k family aliases (`deepseek-flash-300k`,
+`hy4-flash`. The other 300k family aliases (`deepseek-flash-300k`,
 `muse-ember-300k`) stay selectable and auto-forward to the newest stable
 family version. The selected latest concrete model stays selectable uncapped
 in `/models`; strictly older, prerelease and deprecated versions in configured
@@ -63,33 +61,6 @@ two catalog models (1,000,000 context / 384,000 output and 1,048,576 context /
 
 A catalog model that also carries `limit.input` has a second cap: lower it in the
 same object when it exceeds the new context.
-
-## Time-aware worker alias
-
-`worker-300k` is a **plugin-owned** alias (issue #59): the same cap rule as
-above, but its forwarding `modelID` can change with the applicable peak/off-peak
-rule. `worker` is the uncapped twin. Both forward to the same target at any time
-(shipped: `opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash`
-peak); the windows come from runtime `peakRules` in the versioned model data,
-selected generically by mapping the configured off-peak target's ID to its rule
-key or directly via the shipped `worker.ruleKey` (`deepseekv4.1flash1214`). An
-explicit `config.json` schedule is a fallback only; with neither runtime data nor
-an explicit schedule there is no switch and both keep the off-peak target. The
-leading buffer is a configurable policy parameter (shipped 15 minutes). Only
-`worker-300k` sets `limit.context: 300000`; neither uses a separate 300k catalog
-model or a `*-free` model. Targets and cap live in
-`.agents/plugins/model-allowlist/config.json` under `worker`, with the optional
-fallback schedule in `worker.schedule`; the aliases are
-created by that plugin's provider transform and must not be redeclared in
-global `opencode.jsonc`. This is alias forwarding, not a global model switch:
-root and all `agents.<role>.model` stay on the fixed plugin-owned
-`opencode-go/hy-flash-300k` default (global config may reference that ID as
-a `model` string, but must not define it under `providers.*.models`).
-
-Cap and variant are different fields: these aliases also carry a configurable
-reasoning-effort variant map (`low`/`medium`/`high`, default `medium`) written
-into base `settings.reasoningEffort`; `limit.context` here is only the 300k
-budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
 
 ## Why not a variant, why not a plugin
 
@@ -124,8 +95,8 @@ budget and a variant never expresses a cap. See the hidden `repo-plugins` skill.
   config may reference `opencode-go/hy-flash-300k` but must not define it
   under `providers.*.models`; the other plugin-owned caps are the other
   `*-300k` family aliases, the per-model `-300k` aliases from `model-300k`
-  (both `opencode-go` and `opencode`, e.g. `opencode/muse-ember-1.1-free-300k`),
-  and `worker-300k`; none are declared manually in global config. A ladder of
+  (both `opencode-go` and `opencode`, e.g. `opencode/muse-ember-1.1-free-300k`);
+  none are declared manually in global config. A ladder of
   every size is clutter.
 
 ## Alternative, and verify

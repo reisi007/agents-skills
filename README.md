@@ -18,7 +18,7 @@ agents-skills/
 │   └── working-rules.md      ← standing rules: no own slash commands; GitHub Issues are the tracker
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
 ├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
-│   ├── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and time-aware worker aliases; README
+│   ├── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and family latest aliases; README
 │   └── model-fallback/      ← quota/budget fallback chains (transparent when routable, session switch otherwise); README
 ├── scripts/                 ← skill and plugin budget counters
 ├── tests/                   ← per-skill and plugin tests
@@ -43,7 +43,7 @@ agents-skills/
 │   ├── project-gates/       ← rollout of the canonical agent-rule gates into a project (fragment, baseline, hook, CI)
 │   ├── react-i18n/          ← German React+Vite UI with Lingui; extract/compile gate
 │   ├── ratchet-gates/       ← quality gates as ratchets: baselines that only move one way, fast/slow tiers, docs generated from data
-│   ├── repo-plugins/        ← hidden: repo-loaded plugin install/config/verification incl. worker aliases and fallback chains
+│   ├── repo-plugins/        ← hidden: repo-loaded plugin install/config/verification incl. capped aliases and fallback chains
 │   ├── security-review/     ← commissioned security review: enumerate surfaces, prove findings, close all in waves; also auto-triggered diff-scoped from build-verify Step 4
 │   ├── skills-marker/  ← skills state per project (AGENTS.skills.md): which commit checked, which skills applied
 │   ├── tailscale-serve/     ← expose local dev server to the tailnet via `tailscale serve`
