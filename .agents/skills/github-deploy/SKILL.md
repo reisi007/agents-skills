@@ -1,6 +1,6 @@
 ---
 name: GitHub Deploy
-description: 'TRIGGER when setting up or repairing a GitHub-driven deployment for a project: GitHub Actions builds every service image and pushes it publicly to GHCR, and a host deploy-agent rolls the stack out via OIDC. Covers the `<owner>_<repo>` stack name, the host allowlist, compose-path selection, build-free compose files, `.env`, and the 403/409 failure codes. Hidden — load by exact ID.'
+description: 'TRIGGER when setting up or repairing a GitHub-driven deployment for a project: GitHub Actions builds public GHCR images, and a host deploy-agent rolls the stack out via OIDC. MANDATORY SERIAL ORDER — wait for GREEN CI first, THEN build/publish the image, THEN deploy that exact image tag; never build on red CI and never deploy before CI and the image build have succeeded (no push-triggered deploy racing them). Covers `<owner>_<repo>` stack name, host allowlist, compose-path selection, build-free compose files, `.env`, and 403/409 failure codes. Hidden — load by exact ID.'
 metadata:
   opencode/autoinvoke: false
 ---
@@ -10,9 +10,48 @@ metadata:
 **Scope:** end-to-end setup for a new project. Package visibility and pull auth:
 `ghcr-visibility`. Test images: `docker-test-image`. Not restated here.
 
+## Mandatory serial order — GREEN CI → IMAGE BUILD → DEPLOY
+
+This order is **non-negotiable**, even if it makes rollouts slower:
+
+1. **Wait for green CI on the exact commit.** Every test, lint, typecheck and
+   agent-rule gate must be green *before* any image build starts. Trigger the
+   image workflow from `workflow_run` on the CI workflow (`conclusion ==
+   'success'`, `event == 'push'`, `head_branch == 'main'`) and check out
+   `github.event.workflow_run.head_sha` — never a push-triggered image build,
+   and never a build whose `needs` omits a CI workflow that runs separately.
+2. **Wait for the image build to finish publishing.** Build from that exact
+   CI-green commit and push an immutable tag (`sha-<short>` / `<sha>`).
+   `latest` may be *published* only on green CI, but is never the automatic
+   deploy tag. No deploy may start while the build is still running or has
+   failed, and no tag may be deployed that has not been published.
+3. **Only then deploy the exact published tag.** Trigger the deploy from
+   `workflow_run` on the completed *image* workflow (`conclusion ==
+   'success'`), pass that exact `image_tag` in the OIDC POST body. If `main`
+   has advanced in the meantime, **abort/skip that deploy** and wait for the
+   newer commit's own green CI → image → deploy chain — never substitute a
+   different tag. Keep `workflow_dispatch` with an explicit `image_tag` for
+   deliberate rollbacks.
+
+**Second-hop trap:** a `workflow_run` run executes on the default branch and
+`github.event.workflow_run.head_sha` is the default-branch tip at run creation,
+not the SHA an upstream CI run tested. When CI and image build are separate
+workflows, **never derive the deploy tag from the second hop's `head_sha`**:
+carry the exact published tag in the image workflow's `run-name`
+(`images:<tag>`) and read `github.event.workflow_run.display_title` in the
+auto-deploy trigger (portal pattern), or dispatch deploy directly from the
+image workflow with the tag computed there. Check `main` against the SHA
+embedded in that tag.
+
+A push-triggered `deploy.yml` racing CI or the build is **a defect**: it rolls
+out untested code or a missing image (Watchtower catching up later does not
+make that safe). For a compose-only stack with no own image (e.g. Caddy),
+deploy still waits for green CI plus validation; only step 2 is N/A.
+
 ## The chain
 
-- Build once in CI, deploy the artifact: the host **pulls**, it never builds.
+- Build once in Actions **only after CI is green**, deploy the published
+  artifact: the host **pulls**, it never builds.
 - GitHub Actions builds and pushes every service image to GHCR. A deploy job then
   mints a short-lived OIDC token (audience `deploy-vps`) and POSTs
   `{stack, image_tag}` to the deploy-agent `/v1/deploy`. No SSH key, no long-lived
@@ -28,12 +67,17 @@ metadata:
   file backed up). Then `docker compose -p <stack> pull` and `up -d --wait` run in
   that directory.
 - `DEPLOY_IMAGE_TAG` is always set by the agent from the request (or `latest`),
-  never inherited from its own environment.
+  never inherited from its own environment. For an image-bearing stack the
+  request **must** carry an exact, already-published `image_tag` — omitting it
+  (implicit `latest`) would allow rolling out a stale tag while the current
+  build is still in flight. Empty/`latest` is only for compose-only stacks with
+  no own image (e.g. Caddy) or an explicit human-approved rollback.
 - `.env` is never written by the deploy path; docker compose reads
   `/opt/stacks/<stack>/.env` natively for interpolation.
 - The deploy path must be **build-free**: every service resolves to a publicly
   reachable image. Own images
-  `ghcr.io/<owner>/<repo>/<service>:${DEPLOY_IMAGE_TAG:-latest}`; third parties
+  `ghcr.io/<owner>/<repo>/<service>:${DEPLOY_IMAGE_TAG:-latest}` (compose
+  fallback only; automatic deploys must still pass the exact tag); third parties
   digest-pinned (`image: alpine:3@sha256:…`). A `build:` key in the deployed
   compose (or in an overlay it depends on) is a defect to rework.
 
@@ -59,17 +103,18 @@ metadata:
   - Token:
     `curl -sS -f -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=deploy-vps" | jq -er .value`,
     then `::add-mask::`.
-  - Validate `image_tag` with a negated glob against the Docker tag grammar (a
-    newline would inject YAML).
+  - Require a **non-empty** `image_tag` for image-bearing stacks and validate
+    it with a negated glob against the Docker tag grammar (a newline would
+    inject YAML). Never fall back to `latest` on an automatic deploy.
   - Body:
-    `jq -n --arg stack <owner>_<repo> --arg tag "$TAG" '{stack:$stack} + (if $tag=="" then {} else {image_tag:$tag} end)'`.
+    `jq -n --arg stack <owner>_<repo> --arg tag "$TAG" '{stack:$stack} + (if $tag=="" then {} else {image_tag:$tag} end)'` —
+    only omit `image_tag` for compose-only stacks with no own image (Caddy) or
+    an explicit human-approved rollback.
   - POST **without retry** (an aborted request may already have deployed),
     `--max-time 600`, require `204`.
   - `environment: production` with Required Reviewers for repos that pull
     foreign images or compose files: the agent does not enforce it, but the
     threat model requires the human approval gate.
-- A push-triggered deploy races the release build. Use `workflow_dispatch` with an
-  explicit `image_tag` for deterministic rollouts.
 
 ## Host side (owner only)
 
@@ -129,10 +174,14 @@ metadata:
 | 400 `invalid_stack` / 429 `rate_limited` | name not derivable (empty segment, more than two segments) / too many deploys | valid repo name / wait |
 | pull `unauthorized` or manifest unknown | private package or missing tag | `ghcr-visibility` / push the tag |
 | deploy `204` but app 502 | dead upstream or wrong network | check Caddy/edge |
+| deployed version untested / old image still live | push-triggered deploy raced CI or the image build | rework to serial CI → image → deploy (`workflow_run` gates + explicit tag) |
 | wrong compose deployed | root dev compose detected | rename the dev compose (or pin the prod path) |
 
 ## Verify
 
+- Chain is serial: `workflow_run` CI success → image publish → `workflow_run`
+  image success → deploy with exact `image_tag`; no `push` deploy trigger and
+  no CI check missing from the image workflow's gate.
 - Anonymous pull (200 = public):
 ```sh
 tok=$(curl -fsS "https://ghcr.io/token?service=ghcr.io&scope=repository:<owner>/<repo>/<svc>:pull" | jq -r .token)
