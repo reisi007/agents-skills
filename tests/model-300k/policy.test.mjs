@@ -85,7 +85,19 @@ test("sanitizeName removes latest, dotted versions, release stamps and compact m
   assert.equal(sanitizeName("B2"), "B2");
   assert.equal(sanitizeName("Free"), "Free");
   assert.equal(sanitizeName("Contributor Free"), "Contributor Free");
-  assert.equal(sanitizeName("Worker"), "Worker");
+});
+
+test("sanitizeName cleans attached dotted versions and canonicalizes Hy Flash", () => {
+  assert.equal(sanitizeName("Hy4.1 flash"), "Hy Flash");
+  assert.equal(sanitizeName("Hy4.1 flash Free"), "Hy Flash Free");
+  assert.equal(sanitizeName("Hy.4.1 flash"), "Hy Flash");
+  assert.equal(sanitizeName("Hy4 Flash"), "Hy Flash");
+  // Stale already-rewritten labels with a dangling dot/space replay cleanly.
+  assert.equal(sanitizeName("Hy. flash (1M)"), "Hy Flash");
+  assert.equal(sanitizeName("Hy. flash Free (300k)"), "Hy Flash Free");
+  assert.equal(sanitizeName("Hy Flash (1M)"), "Hy Flash");
+  assert.equal(sanitizeName(sanitizeName("Hy4.1 flash")), "Hy Flash");
+  assert.equal(sanitizeName(sanitizeName("Hy. flash (1M)")), "Hy Flash");
 });
 
 test("sanitizeName collapses repeated whitespace and dashes and trims", () => {
@@ -244,6 +256,46 @@ test("planLabelRenames keeps and restores the Contributor marker in display labe
     },
     { providerID: "opencode", id: "iceman-free", name: "Iceman Free (262k)" },
   ]);
+});
+
+test("planLabelRenames fixes real Hy4.1 labels and stale Hy. flash replay idempotently", () => {
+  const catalog = [
+    model("opencode-go", "hy4.1-flash", {
+      name: "Hy4.1 flash",
+      limit: { context: 1048576 },
+    }),
+    model("opencode-go", "hy4.1-flash-free", {
+      name: "Hy4.1 flash Free",
+      limit: { context: 300000 },
+    }),
+    model("opencode-go", "stale-hy", {
+      name: "Hy. flash (1M)",
+      limit: { context: 1048576 },
+    }),
+  ];
+  const plans = planLabelRenames(catalog, CONFIG);
+  assert.deepEqual(plans, [
+    { providerID: "opencode-go", id: "hy4.1-flash", name: "Hy Flash (1M)" },
+    { providerID: "opencode-go", id: "hy4.1-flash-free", name: "Hy Flash Free (300k)" },
+    { providerID: "opencode-go", id: "stale-hy", name: "Hy Flash (1M)" },
+  ]);
+
+  const editor = fakeProviderEditor(structuredClone(catalog));
+  const first = applyLabelRenames(editor, CONFIG);
+  assert.deepEqual(first, plans);
+  assert.deepEqual(applyLabelRenames(editor, CONFIG), []);
+  assert.equal(editor.updates.length, plans.length);
+  assert.equal(editor.getModel("opencode-go", "hy4.1-flash").name, "Hy Flash (1M)");
+  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-free").name, "Hy Flash Free (300k)");
+  assert.equal(editor.getModel("opencode-go", "stale-hy").name, "Hy Flash (1M)");
+
+  // Capped aliases built from real/stale names are also clean and idempotent.
+  const aliasEditor = fakeProviderEditor([
+    model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" }),
+  ]);
+  const aliasPlans = applyCappedAliases(aliasEditor, CONFIG);
+  assert.deepEqual(aliasPlans.map((p) => p.name), ["Hy Flash (300k)"]);
+  assert.deepEqual(applyCappedAliases(aliasEditor, CONFIG), []);
 });
 
 test("planCappedAliases keeps the Contributor marker in capped alias labels", () => {
@@ -424,24 +476,28 @@ test("planCappedAliases skips any capped alias already covering the same model",
   assert.deepEqual(planCappedAliases(other, CONFIG), []);
 });
 
-test("planCappedAliases does not let worker-300k suppress hy4-flash-300k", () => {
+test("planCappedAliases covers a source already capped by a static alias of another name", () => {
   const catalog = [
-    model("opencode-go", "hy4-flash", { name: "Hy4 Flash" }),
-    model("opencode-go", "worker-300k", {
-      modelID: "hy4-flash",
-      name: "Worker (300k)",
+    model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" }),
+    model("opencode-go", "custom-300k", {
+      modelID: "hy4.1-flash",
+      name: "Custom (300k)",
       limit: { context: 300000 },
     }),
   ];
-  const plans = planCappedAliases(catalog, CONFIG);
-  assert.deepEqual(plans.map((p) => p.id), ["hy4-flash-300k"]);
+  assert.deepEqual(planCappedAliases(catalog, CONFIG), []);
+
+  // Without a static alias covering the source, the direct cap alias is built.
+  const uncovered = [model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" })];
+  const plans = planCappedAliases(uncovered, CONFIG);
+  assert.deepEqual(plans.map((p) => p.id), ["hy4.1-flash-300k"]);
   assert.equal(plans[0].name, "Hy Flash (300k)");
   assert.equal(plans[0].limit.context, 300000);
 
-  const editor = fakeProviderEditor(catalog);
+  const editor = fakeProviderEditor(uncovered);
   const first = applyCappedAliases(editor, CONFIG);
-  assert.deepEqual(first.map((p) => p.id), ["hy4-flash-300k"]);
-  assert.equal(editor.getModel("opencode-go", "hy4-flash-300k").modelID, "hy4-flash");
+  assert.deepEqual(first.map((p) => p.id), ["hy4.1-flash-300k"]);
+  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-300k").modelID, "hy4.1-flash");
   assert.deepEqual(applyCappedAliases(editor, CONFIG), []);
   assert.equal(editor.updates.length, 1);
 });

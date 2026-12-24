@@ -3,11 +3,7 @@ import { readFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin"
 import {
   applyPolicy,
-  applyWorkerAliases,
   compareVersions,
-  createWorkerRuntime,
-  nextTransition,
-  nextUtcMidnight,
   parseTarget,
   PRERELEASE,
   shouldHideFamilyModel,
@@ -27,25 +23,7 @@ type FamilyRule = {
 type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl: string }
 type Config = {
   policies: Record<string, Policy>
-  worker: WorkerSchedule
   familyAliases?: FamilyConfig
-}
-type FallbackSchedule = {
-  timezone?: string
-  days: number[]
-  windowsUtc: [number, number][]
-  minutesBefore?: number
-}
-type WorkerSchedule = {
-  timezone: string
-  minutesBefore: number
-  targets: { offPeak: string; peak: string }
-  limit: Cap
-  variants?: Record<string, { offPeak?: string; peak?: string }>
-  defaultVariant?: string
-  rulesUrl: string
-  ruleKey?: string
-  schedule?: FallbackSchedule
 }
 type CatalogModel = {
   id: string
@@ -81,19 +59,19 @@ type Targets = Record<string, string>
 // Aliases resolved by the current selection pass (not stale/ambiguous last).
 const resolvedAliases = new WeakMap<Targets, Set<string>>()
 
-// config.json drives the allowlist, the worker forwarding and every family
-// alias. Global opencode.jsonc must NOT declare plugin-owned aliases: its
-// late model transform re-applies config modelIDs after plugin transforms.
+// config.json drives the allowlist and every family alias. Global opencode.jsonc
+// must NOT declare plugin-owned aliases: its late model transform re-applies
+// config modelIDs after plugin transforms.
 const config: Config = JSON.parse(
   readFileSync(new URL("./config.json", import.meta.url), "utf8"),
 )
 const reportDiagnostic = (message: string, ...rest: unknown[]) =>
   console.error(`model-allowlist: ${message}`, ...rest)
 
-// Bounded network access; failures keep the last known state.
+// Bounded network access; failures keep the last known evidence.
 async function fetchJson(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
-  if (!response.ok) throw new Error(`model rules: HTTP ${response.status}`)
+  if (!response.ok) throw new Error(`model quota: HTTP ${response.status}`)
   return response.json()
 }
 
@@ -312,16 +290,10 @@ export default Plugin.define({
       applyPolicy(editor, config)
     })
 
-    // Fetch once before aliases so replayable transforms see current targets.
-    const runtime = createWorkerRuntime({ config, fetchJson })
-    await runtime.refresh()
-    let currentTarget = runtime.target
-
-    // Quota evidence reuses the worker tracker fetch unless configured separately.
+    // Fetch once before aliases so replayable transforms see current evidence.
     const families = createFamilyRuntime(config)
     const quotaUrl = config.familyAliases?.quotaUrl
-    families.refresh(runtime.document)
-    if (quotaUrl && quotaUrl !== config.worker.rulesUrl) {
+    if (quotaUrl) {
       try {
         families.refresh(await fetchJson(quotaUrl))
       } catch (error) {
@@ -338,60 +310,8 @@ export default Plugin.define({
 
     // Plugin-owned aliases: global config aliases would be re-applied/pinned late.
     await ctx.provider.transform((editor) => {
-      applyWorkerAliases(editor, config, currentTarget)
       recompute(familyCandidates(editor as ProviderEditor, config.familyAliases?.families))
       applyFamilyAliases(editor as ProviderEditor, config, familyState.targets)
     })
-
-    // Wake on worker-rule boundaries (at most daily); refresh the provider
-    // catalog, and reload model listing only when a target changed.
-    let disposed = false
-    let timer: ReturnType<typeof setTimeout> | undefined
-    const scheduleNextWake = () => {
-      if (disposed) return
-      const now = new Date()
-      const wakeAt = nextTransition(now, runtime.schedule) ?? nextUtcMidnight(now)
-      const delay = Math.min(
-        Math.max(wakeAt.getTime() - now.getTime() + 1_000, 1_000),
-        86_400_000,
-      )
-      timer = setTimeout(() => wakeOnce(), delay)
-    }
-    const wakeOnce = async () => {
-      const previousWorkerTarget = currentTarget
-      const previousFamilyTargets = { ...familyState.targets }
-      try {
-        const { target } = await runtime.refresh()
-        const workerChanged = target !== previousWorkerTarget
-        families.refresh(runtime.document)
-        if (quotaUrl && quotaUrl !== config.worker.rulesUrl) {
-          try {
-            families.refresh(await fetchJson(quotaUrl))
-          } catch (error) {
-            reportDiagnostic("family quota refresh failed, keeping last evidence", error)
-          }
-        }
-        currentTarget = target
-        // provider.reload refreshes the registered catalog and replays the
-        // transform above, which recomputes family targets from fresh models.
-        await ctx.provider.reload()
-        const familyChanged = Object.keys(familyState.targets).some(
-          (alias) => familyState.targets[alias] !== previousFamilyTargets[alias],
-        )
-        if (workerChanged || familyChanged) await ctx.model.reload()
-      } catch (error) {
-        // Keep a worker transition retryable if the provider reload failed.
-        currentTarget = previousWorkerTarget
-        console.error("model-allowlist: worker refresh/reload failed", error)
-      } finally {
-        scheduleNextWake()
-      }
-    }
-    scheduleNextWake()
-
-    return () => {
-      disposed = true
-      clearTimeout(timer)
-    }
   },
 })

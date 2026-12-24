@@ -27,8 +27,8 @@
   (OpenCode Go, 300000 context only, `input` inherited); they follow the top
   stable version of their family in the same provider's catalog.
   `hy-flash-300k` (`Hy Flash (300k)`, currently forwarding to Hy4) is the
-  fixed plugin-owned 300k Hy default for root/agents — it does not follow
-  the time-aware `worker` schedule. All seven aliases are plugin-owned:
+  fixed plugin-owned 300k Hy default for root/agents. All seven aliases are
+  plugin-owned:
   global config may reference plugin-owned alias IDs as `model` strings,
   but must not define them under `providers.*.models`, or its late overlay
   pins their `modelID`. Root `model` and every `agents.<role>.model`
@@ -38,8 +38,7 @@
   model above 300000 context (free included), with version-free labels,
   including per-model rows such as `opencode/muse-ember-1.1-free-300k` (and a
   static `hy4-flash-300k` when no family alias covers that target; the active
-  `hy-flash-300k` family alias suppresses that duplicate, while dynamic
-  `worker-300k` does not count as coverage). All `-300k` aliases are
+  `hy-flash-300k` family alias suppresses that duplicate). All `-300k` aliases are
   plugin-owned and never declared manually under `providers.*.models`; see that
   README.
 - Load `.agents/plugins/model-fallback/` by absolute path in the same `plugins`
@@ -48,6 +47,6 @@
   hops switch the session model before retrying. Chains use existing aliases
   or catalog models, never own models or change root/agent assignments.
 - The hidden `repo-plugins` skill (load by exact ID) covers repo-loaded plugin
-  installation, time-aware `worker` / `worker-300k` aliases and fallback chains.
+  installation, family/capped aliases and fallback chains.
 - Bootstrap work then loads `project-setup` and `permissions` **by exact ID**
   (both are hidden, §7).

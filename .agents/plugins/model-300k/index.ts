@@ -1,8 +1,7 @@
 // Repo-loaded plugin: one `-300k` capped alias per enabled model of each
 // configured provider whose context window exceeds the configured cap. See
 // README.md. Provider transforms (not model transforms) can create new model
-// entries; model-allowlist uses the same hook for its worker and family
-// aliases.
+// entries; model-allowlist uses the same hook for its family aliases.
 import { readFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin"
 import { applyCappedAliases, applyLabelRenames } from "./policy.mjs"

@@ -31,8 +31,7 @@ CC-only alternatives. Pull the **last ~15–30 changelog entries**.
    earlier `opencode-go-mixed` and `opencode-free-tier` are retired — history in
     `notes.md`. Filter *before* scoring, never justify with ZDR), `variants` (variants
     are allowed and configurable; only recommend/configure variants supported by
-    the selected model; the repo plugin's worker aliases map `low`/`medium`/`high`
-    to efforts with `medium` as the default — hidden `repo-plugins` skill),
+    the selected model),
     `privacyDataCaveat`
    (when set, ignore `privacy.training` / `privacy.retentionDays`). `namespaceRule` is
    the standing decision and wins over any default in the namespace rule in `SKILL.md`;
@@ -78,12 +77,7 @@ row. A single-row model uses its sole rate; if a multi-row model's tier cannot b
 mapped, treat it as unknown. Apply `maxEffectiveInputPerMTok` to the applicable row's
 **paid** effective input, never to `full`. For output, cache, or request-cost
 comparisons, use that same applicable row and calculate the corresponding metric; do
-not infer it from the input rate. For a stable worker workload the repo plugin's
-time-aware aliases handle the window switch (timing from runtime model data,
-config fallback, no built-in default); their reasoning-effort variants follow
-the same slot (`low`/`medium`/`high`, default `medium`). Do not recommend a
-manual model swap for that case; see the hidden `repo-plugins` skill (load by
-exact ID).
+not infer it from the input rate.
 
 When workload time/tier is unknown, calculate each listed tier's paid effective
 input and use the **highest** as the conservative worst-case value for both model

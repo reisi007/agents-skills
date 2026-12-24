@@ -9,8 +9,6 @@ import {
   modelKey,
   parseModelRef,
 } from "../../.agents/plugins/model-fallback/policy.mjs";
-import { workerAliases } from "../../.agents/plugins/model-allowlist/policy.mjs";
-
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
 const PLUGIN_DIR = join(ROOT, ".agents", "plugins", "model-fallback");
 const CODE = readFileSync(join(PLUGIN_DIR, "index.ts"), "utf8");
@@ -33,8 +31,6 @@ const OPENAI = [
 const GO = [
   "opencode-go/deepseek-flash-300k",
   "opencode-go/hy-flash-300k",
-  "opencode-go/worker",
-  "opencode-go/worker-300k",
 ];
 const PAID_FALLBACK = "opencode-go/muse-ember-300k";
 
@@ -81,10 +77,6 @@ test("config.json: allowlist-owned chain entries exist in the allowlist config",
   }
   for (const [providerID, policy] of Object.entries(ALLOW_CONFIG.policies ?? {})) {
     for (const id of policy.enabled ?? []) owned.add(`${providerID}/${id}`);
-  }
-  const offPeak = { days: [], windows: [] };
-  for (const { providerID, aliasID } of workerAliases(ALLOW_CONFIG, new Date(), offPeak)) {
-    owned.add(`${providerID}/${aliasID}`);
   }
   for (const entries of Object.values(CONFIG.chains)) {
     for (const entry of entries) {

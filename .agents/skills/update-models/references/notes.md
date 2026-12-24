@@ -78,13 +78,8 @@ with no variants array. Measured snapshot: one free model advertised
 i.e. no variants at all.
 
 Retired 2026-12-07: the standing `variants: none` preference. Variants are
-allowed and configurable. The repo plugin's worker aliases now carry a generic
-`low`/`medium`/`high` map with `medium` as the default effort, selected by the
-same peak/off-peak slot as the forwarding target; manual choice via `/model`
-variant cycling or a qualified ref (`opencode-go/worker#low`,
-`opencode-go/worker#medium`, `opencode-go/worker#high`) remains possible. The map
-and its source of truth are documented in the hidden `repo-plugins` skill and
-the plugin README.
+allowed and configurable; manual choice via `/model` variant cycling or a
+qualified per-call ref remains possible.
 
 ## Dated config snapshot (2026-10-02, do not treat as current)
 

@@ -24,18 +24,21 @@ function withContributorMarker(name, id) {
 
 // Drop visible version/release noise: `latest`, dotted or standalone numeric
 // versions (`V4.1`, `GPT-5`), release stamps and compact family tokens (`Hy4`).
-// One-letter identity names such as `o3` survive because their digit is attached.
-// Tier/safety words and `Worker` are protected. `Contributor` is preserved and
-// restored from the ID when the catalog name omits it; the ID is never shown.
+// Dotted versions attached to a letter word (`Hy4.1`) go first so no stray
+// digit or dot survives. One-letter identity names such as `o3` survive because
+// their digit is attached. Tier/safety words are protected. `Contributor` is
+// preserved and restored from the ID when the catalog name omits it; the ID is
+// never shown.
 export function sanitizeName(name, id) {
   if (typeof name !== "string") return ""
   return withContributorMarker(name, id)
     .replace(/\blatest\b/gi, " ")
+    .replace(/\b([A-Za-z]{2,})v?\d+(?:\.\d+)*\b/gi, "$1")
     .replace(/\bv?\d+(?:\.\d+)+\b/gi, " ")
     .replace(/\b[vV]?\d+\b/g, " ")
     .replace(/\b([A-Za-z]{2,})\d+\b/g, (token, word) =>
-      /^(?:free|contributor|worker)$/i.test(word) ? token : word)
-    .replace(/\bhy\s+flash\b/gi, "Hy Flash")
+      /^(?:free|contributor)$/i.test(word) ? token : word)
+    .replace(/\bhy[\s.]*flash\b/gi, "Hy Flash")
     .replace(/\s*\(\d+(?:\.\d+)?[kM]\)\s*$/i, " ")
     .replace(/\s+/g, " ")
     .replace(/\s*-\s*/g, "-")
@@ -75,10 +78,7 @@ export function planCappedAliases(models, config) {
   // that already forwards to the same model in the same provider covers it.
   // This avoids a second source of truth for picker names (no name-string
   // comparison across plugins). Dedupe is per provider, so an alias in one
-  // provider never suppresses a same-ID model in another provider. The
-  // generic dynamic `worker-300k` alias (its target changes with peak rules)
-  // is not a static per-model cap alias and must not suppress one such as
-  // `hy4-flash-300k`.
+  // provider never suppresses a same-ID model in another provider.
   const coveredModels = new Map()
   for (const [providerID, providerModels] of modelsByProvider) {
     existingIDs.set(providerID, new Set(providerModels.map((m) => m.id)))
@@ -89,7 +89,6 @@ export function planCappedAliases(models, config) {
           .filter(
             (m) =>
               m.id !== m.modelID &&
-              m.id !== "worker-300k" &&
               suffix !== "" && typeof m.id === "string" && m.id.endsWith(suffix) &&
               typeof m.limit?.context === "number" && m.limit.context <= cap,
           )

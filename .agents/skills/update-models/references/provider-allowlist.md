@@ -10,30 +10,6 @@ none, so its catalog models stay untouched by any policy — its 300k aliases
 are the plugin-owned `*-300k` family aliases from the `familyAliases` rules
 plus the per-model aliases from the `model-300k` plugin.
 
-The same versioned plugin also owns two **time-aware** aliases, `worker` and
-`worker-300k` (issue #59): both forward to the same target at any moment, chosen
-by the applicable peak/off-peak rule (shipped targets:
-`opencode-go/deepseek-v4.1-flash` off-peak, `opencode-go/hy4-flash` peak).
-The windows come from runtime `peakRules`
-in the versioned model data, selected generically by mapping the configured
-off-peak target's ID to its rule key or directly via the shipped
-`worker.ruleKey` (`deepseekv4.1flash1214`); an explicit `config.json` schedule is a
-fallback only, and with neither source both aliases keep the off-peak target. The
-leading buffer is a configurable policy parameter (shipped 15 minutes). The same
-`worker` block also carries a generic variant map: the stable IDs `low`,
-`medium` and `high` map to a reasoning effort per target slot, `medium` is the
-default, and a manual pick via `/model` variant cycling or a qualified ref
-(`opencode-go/worker#low`, `opencode-go/worker#medium`,
-`opencode-go/worker#high`) stays possible — configured in `config.json`, never
-in global config.
-`worker-300k` only adds `limit.context: 300000`. This is **alias forwarding
-inside the plugin**, not a global model switch: root and every
-`agents.<role>.model` stay on the configured 300k alias. Targets and cap live
-under the top-level `worker` key in `.agents/plugins/model-allowlist/config.json`,
-with the optional fallback schedule in `worker.schedule`; the aliases must **not** be
-declared in global `opencode.jsonc` (that overlay runs after plugin transforms
-and would pin their `modelID`). See the plugin README for details and checks.
-
 ## Rule
 
 - Four **stable** aliases: their IDs never change; the plugin-owned alias
@@ -137,10 +113,10 @@ The full step-by-step guide, config snippet and troubleshooting live in
    define them under `providers.*.models`.
 3. `opencode service restart` — a plain `reload` can report a stale catalog.
 
-**Forwarding** is automatic: each wake refreshes the registered provider
-catalog and the plugin re-selects the newest stable `gpt-luna` / `gpt-terra` /
-`gpt-sol` / `gpt-astra` version; alias names, caps, plugin and role
-assignments stay untouched. There is no `modelID` to edit — declaring the
+**Forwarding** is automatic: the provider transform selects the newest stable
+`gpt-luna` / `gpt-terra` / `gpt-sol` / `gpt-astra` version from the registered
+provider catalog; alias names, caps, plugin and role assignments stay
+untouched. There is no `modelID` to edit — declaring the
 alias in the global config would pin one. **Whitelist** =
 a provider's `config.json` policy has a non-empty `enabled`. **Blacklist** =
 that provider's `enabled: []` plus IDs in `disabled`; `disabled` wins in both
@@ -163,9 +139,7 @@ the uncapped originals, the three active plugin-owned `*-300k` family aliases
 the fixed plugin-owned 300k default — and `muse-ember-300k`, capped at
 300000 context in their `familyAliases` rules) and the
 `model-300k` per-model aliases stay enabled (no duplicate direct
-`hy4-flash-300k` row). The plugin-owned `worker` / `worker-300k` rows
-also appear; both share the currently applicable target's `modelID`, and only
-`worker-300k` is capped at 300000.
+`hy4-flash-300k` row).
 The policy is also unit-tested with a fake editor
 (`node --test tests/model-allowlist/*.test.mjs`, CI: `Plugin tests` workflow);
 re-run it after changing `config.json` or the transform.
