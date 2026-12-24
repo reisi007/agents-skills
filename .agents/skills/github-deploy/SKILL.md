@@ -81,7 +81,8 @@ deploy still waits for green CI plus validation; only step 2 is N/A.
   build is still in flight. Empty/`latest` is only for compose-only stacks with
   no own image (e.g. Caddy) or an explicit human-approved rollback.
 - `.env` is never written by the deploy path; docker compose reads
-  `/opt/stacks/<stack>/.env` natively for interpolation.
+  `/opt/stacks/<stack>/.env` natively for interpolation. Patching non-secret
+  env variables is a separate supported operation: `references/env-patch.md`.
 - The deploy path must be **build-free**: every service resolves to a publicly
   reachable image. Own images
   `ghcr.io/<owner>/<repo>/<service>:${DEPLOY_IMAGE_TAG:-latest}` (compose
