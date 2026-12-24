@@ -15,7 +15,7 @@ ID. They are no longer exposed as `/<id>` slash commands by the skill system
 | `docker-test-image` | E2E/CI test image bakes the environment only; browser version from the lockfile |
 | `generated-docs` | documentation generated from a source of truth and checked for drift |
 | `ghcr-visibility` | job-level `container:` pull fails `unauthorized` / job dies exit 125 / package visibility |
-| `github-deploy` | GitHub-driven deploy: Actions pushes public GHCR images, deploy-agent rolls out via OIDC; stack name, allowlist, compose-path selection, 403/409 codes |
+| `github-deploy` | GitHub-driven deploy: MANDATORY serial GREEN CI → image build/publish → deploy exact tag via OIDC; stack name, allowlist, compose-path selection, 403/409 codes |
 | `laravel` | Laravel PHP backend conventions (11+, PHP 8.4+, JWT cookie, PHPUnit, Pint) |
 | `macos-launcher` | CLI/TUI tool in Spotlight/Launchpad via a minimal `~/Applications/<Name>.app` |
 | `macos-vm-ui-testing` | macOS desktop app launched, inspected, controlled or tested via screenshots/Accessibility in an isolated Tart VM without touching host windows or focus; configuring/debugging that Tart VM setup |
