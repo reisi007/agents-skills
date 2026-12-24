@@ -1,6 +1,6 @@
 ---
 name: Build Verify Flow
-description: 'Covers commissioned git changes from the START, not only "verify": size threshold, commit message, review of the unpushed range, --amend vs. new commit, redo after CHANGES REQUIRED, TODO work, milestone review, push and CI watch. NOT for research, questions, reading, or throwaway experiments. Flow: pull, implement, commit once, review the range, amend, push + CI.'
+description: 'TRIGGER when a commissioned change in a git repo is about to be committed or pushed — from the START, not only on "verify": size threshold, commit message, review of the unpushed range, --amend vs. new commit, redo after CHANGES REQUIRED, TODO work, milestone review. NOT for research, questions, reading, or throwaway experiments. Flow: pull, implement, commit once, review the range, amend, push + CI.'
 ---
 
 # Build Verify — pull, implement, commit, review, push
