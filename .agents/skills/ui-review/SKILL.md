@@ -1,6 +1,6 @@
 ---
 name: UI Review
-description: 'UI/UX review, improvement, screenshot requests or checking the visual state of an app (web or native): capture views × states, vision-analyze against a checklist (model is vision-capable), trace flows, verify verdicts, then let findings drive fixes. Not for functional tests or a live-site audit (web-audit).'
+description: 'TRIGGER on UI/UX review, improvement, screenshot requests or checking the visual state of an app (web or native): capture views × states, vision-analyze against a checklist (model is vision-capable), trace task flows, verify verdicts with a second agent, then let findings drive fixes.'
 ---
 
 # UI Review — repeatable visual QA loop
