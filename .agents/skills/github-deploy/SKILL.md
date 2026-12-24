@@ -43,6 +43,14 @@ auto-deploy trigger (portal pattern), or dispatch deploy directly from the
 image workflow with the tag computed there. Check `main` against the SHA
 embedded in that tag.
 
+**OIDC event restriction:** the deploy-agent hard-forbids
+`event_name=workflow_run` (`403 event_not_allowed`) as defense-in-depth. The
+workflow that mints the deploy OIDC token must therefore run on
+`workflow_dispatch` (or `push`), never on `workflow_run`: the CI/image
+`workflow_run` workflow dispatches a separate `deploy.yml` via
+`gh workflow run deploy.yml`, and only that `workflow_dispatch` run POSTs to
+`/v1/deploy` (portal pattern).
+
 A push-triggered `deploy.yml` racing CI or the build is **a defect**: it rolls
 out untested code or a missing image (Watchtower catching up later does not
 make that safe). For a compose-only stack with no own image (e.g. Caddy),
