@@ -49,7 +49,8 @@ agents-skills/
 │   ├── tailscale-serve/     ← expose local dev server to the tailnet via `tailscale serve`
 │   ├── ui-review/           ← Playwright screenshot loop + vision analysis
 │   ├── visual-goldens/      ← hidden: checked-in golden baselines as a CI gate for GUI projects (load by exact ID)
-│   └── web-audit/           ← full live-site audit (SEO, images, performance) → self-contained archive
+│   ├── web-audit/           ← full live-site audit (SEO, images, performance) → self-contained archive
+│   └── web-mcp/             ← hidden: expose a web app as a remote MCP server: secret-URL tokens, scope/expiry/IP UI, JSON-RPC tools/call, companion CLI, draft-only boundary, parity/role tests
 ```
 
 Rules reach a session through `AGENTS.md` inlining — the global config carries
@@ -171,6 +172,7 @@ Why the rules in `AGENTS.md` read the way they do — kept out of that file on p
 ## Related
 
 - `macos-launcher` — CLI/TUI tool in Spotlight/Launchpad via a minimal app bundle (hidden — load by exact ID)
+- `web-mcp` — expose a web app as a remote MCP server with self-service secret URLs, config UI, companion CLI, parity/role tests and draft-only boundaries (hidden — load by exact ID)
 - `project-setup` — new-project setup incl. gates, skills marker and project icon (hidden — load by exact ID; `/setup` command)
 - `agent-config` — global agent configuration (single source of truth) (hidden — load by exact ID)
 

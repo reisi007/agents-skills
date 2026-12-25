@@ -53,6 +53,9 @@ linked skill. Neither a standalone rule file nor a skill trigger guarantees deli
 Keep project-only servers local (e.g. `nx-mcp` in
 `angular-material-extended/opencode.json`). Use `opencode mcp add <name> -- <command…>`
 in the project, `--global` for shared servers, `--url` for remote.
+To **expose** your own web app as a remote MCP server (secret-URL tokens,
+scope/expiry/IP UI, companion CLI, parity and role tests), load hidden
+`web-mcp` by exact ID.
 
 ## 5. New machine / new project
 
