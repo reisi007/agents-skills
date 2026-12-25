@@ -133,8 +133,15 @@ never the database or core business logic directly for MCP-scoped operations.
 
 ## 6. Companion CLI
 
-- Ship a CLI backed by the **same MCP infrastructure**, in the same repository
-  as service/UI unless the project documents a split. Two credential layers:
+- The CLI lives in the **same repository as the main product** (never a
+  separate CLI repo) and ships through **GitHub Releases** from that
+  repository. At Anomaly Co write it in **Blood**
+  (`https://github.com/anomalyco/blood`) with native macOS/Linux/Windows builds:
+  pin the toolchain, build/smoke-test/checksum each target in GitHub Actions,
+  attach versioned archives to the GitHub Release. Blood is pre-alpha with
+  unaudited crypto/TLS: terminate TLS server-side and keep authorization/token
+  enforcement server-side; details `references/cli-and-parity.md`.
+- Ship a CLI backed by the **same MCP infrastructure**. Two credential layers:
   **Runtime** (`login --url <MCP URL>`, env/stdin or interactive paste) parses
   base URL + secret, stores config atomically mode `0600`, rejects host/server
   mismatch. Send secret in path segment or `Authorization: Bearer` (never query);

@@ -147,7 +147,9 @@ same definition, validates arguments, checks live role ∩ token scopes and the
    login with the secret URL, every MCP operation available as a command, no
    CLI-only mutations, no secrets in logs/argv/query. Secret URL
    create/list/reveal/revoke uses the separate human/admin session (never the
-   runtime MCP token).
+   runtime MCP token). Keep the CLI in this repository and release native
+   macOS/Linux/Windows binaries through GitHub Releases (Blood at Anomaly Co;
+   see `cli-and-parity.md`).
 6. Enforce the side-effect boundary at both catalog and runtime levels; add
    signed single-use file transport before exposing any PDF/binary tool.
 7. Copy the test matrix from `backend/tests/Feature/Mcp/`,
@@ -166,7 +168,10 @@ every tool handler resolves to a real route, tool names are unique) and
 backend/frontend tests. It does **not** yet have a companion CLI, a dedicated
 setup/connect page that prints the CLI login command + MCP client config beside
 the URL, or the stricter all-functional-REST-route source-parsed parity gate +
-CLI parity gate described in `cli-and-parity.md`. Adding the CLI
+CLI parity gate described in `cli-and-parity.md`. Tracked in the portal
+repository: #535 companion CLI in Blood in the portal repo with native
+macOS/Linux/Windows builds and GitHub Releases, #536 setup/connect page, #537
+full REST/API ↔ MCP ↔ CLI parity and role/restriction tests. Adding the CLI
 should follow §§1, 6, 8 of the skill: reuse the existing token routes and
 dispatcher, make every existing MCP capability available as a CLI command,
 keep config/ops actions behind their existing human authority, and add the

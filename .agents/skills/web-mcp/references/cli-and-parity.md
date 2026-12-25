@@ -3,7 +3,9 @@
 Two sibling projects already run a companion CLI over the same MCP / API
 infrastructure. Use them as concrete examples when adapting the Web-MCP
 pattern; the portal has a management-scoped completeness test but not yet the
-companion CLI or the stricter all-route parity gate.
+companion CLI or the stricter all-route parity gate. A companion CLI always
+lives in the same repository as its main product and ships native GitHub
+Releases from that repository.
 
 ## `instagram-planer` — local-host secret URLs as CLI-managed credentials
 
@@ -70,6 +72,37 @@ companion CLI or the stricter all-route parity gate.
   `McpCatalogCompletenessTest` currently covers only `api/management/*`
   controller actions with named exclusions.
 
+## Blood companion CLI — build and GitHub release
+
+- At Anomaly Co the companion CLI is written in Blood
+  (`https://github.com/anomalyco/blood`), the language behind Spaces'
+  `cmd/spaces-blood-cli` (`docs/blood-cli.md`, ADR-006). Declare HTTP/TLS
+  dependencies in `package.blood`/`package.lock`, keep authorization/token/draft
+  enforcement server-side, and pin the compiler toolchain (`toolchain: "X.Y.Z"`
+  in `workspace.blood`/`package.blood`).
+- Blood builds native executables with `blood build --target <target>`:
+  supported release targets include `macos-arm64`, `linux-x64`, `linux-arm64`
+  and experimental `windows-x64` (see anomalyco/blood `docs/targets.md`). Match
+  the target to its runner/OS and verify `--version` and `--help` in CI; do not
+  publish binaries built ad hoc on a developer host. Toolchain install in CI:
+  `anomalyco/blood/.github/actions/setup-blood@v<version>` supports only macOS
+  arm64 and Linux x86_64 hosts; on the Windows runner use the official
+  `pwsh -File tools/install/install.ps1 -Version X.Y.Z -InstallRoot ... -NoPathUpdate`
+  plus the prerequisites in anomalyco/blood `docs/windows-bootstrap.md` (see
+  `docs/releasing.md`).
+- Release workflow in the **product repository**: on version tags (or an
+  explicit release dispatch), build one archive per target, smoke-test it,
+  emit `SHA256SUMS`, and attach archives + checksums to a GitHub Release. Never
+  publish a release from a dirty local tree or without the smoke checks.
+- Spaces is a CLI/protocol reference, not a release-pipeline reference: its
+  `docs/blood-cli.md` records that no Blood compiler job runs in CI because
+  Blood requires Clang 16+ locally. Fix that gap in new work by building the
+  Blood CLI in CI and releasing the native archives through GitHub Releases.
+- Blood is pre-alpha (`std.crypto`/`pkg/tls` unaudited): terminate TLS on the
+  server, treat the MCP URL secret as a password (prefer env/stdin over argv;
+  never log), redact Bearer/path secrets and store config atomically mode
+  `0600`.
+
 ## Transferable rules
 
 1. CLI runtime login consumes the same secret URL as MCP clients; parse host +
@@ -96,3 +129,6 @@ companion CLI or the stricter all-route parity gate.
 4. Enforce restrictions in code and tests: draft-only portal operations,
    no send/publish/charge/close-period/hard-delete via MCP or MCP-credential
    CLI; runtime send gate plus negative tests for forbidden operations.
+5. Keep the CLI in the main product repository and release it from there as
+   versioned native GitHub Releases (Blood at Anomaly Co; pinned toolchain,
+   per-target build + smoke checks + checksums in CI).
