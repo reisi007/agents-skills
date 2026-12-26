@@ -23,11 +23,3 @@ global file stays near-empty. These apply to work in every repository.
   (measured 2026-12-12: an 8 GB Tart VM ran 23.7 h ownerless). A running VM
   costs roughly its configured RAM — check what is already running and its
   footprint (`top -o mem`) before starting another one alongside it.
-- **Focused local verification only on host `code-dev`** (user rule
-  2026-12-26, low RAM): locally run only focused checks for the touched
-  packages/files (targeted test files/suites, single-package typecheck or
-  lint, `git diff --check`); never full test suites, full gate runs, or
-  recursive parallel test runs on this host. Full gates remain mandatory —
-  CI (PR/release workflows) is the full-gate evidence. This overrides
-  conflicting project-local `AGENTS.md` gate instructions on `code-dev`
-  only; it is not a reduction of the quality bar elsewhere.

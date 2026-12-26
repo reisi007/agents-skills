@@ -76,7 +76,7 @@ Check fit, completeness and minimality across rounds: a later commit can undo an
 
 **Specialists in parallel when diff triggers them:** one fresh-session specialist per triggered area (security/architecture/performance/accessibility), same round/range/contract; UI → `ui-review` skill instead (capture + vision by main agent, no vision subagent). If the project declares a golden gate, UI review also loads hidden `visual-goldens` by exact ID.
 One merged report: `critical`/`high` from any reviewer blocks `APPROVED`; fixes land in one shared Step-5 redo; only blocking-flagging specialists re-review.
-Reviews dispatch together; gates stay sequential (Rule 8). Read the trigger table in [`references/specialist-reviews.md`](references/specialist-reviews.md) first, then only the applicable checklists/templates.
+Reviews dispatch together; gates stay sequential (Rule 8) — on host `code-dev` they are focused-only locally with full gates in CI (Rule 11). Read the trigger table in [`references/specialist-reviews.md`](references/specialist-reviews.md) first, then only the applicable checklists/templates.
 
 Use fresh reviewers every round so they don't inherit the author's assumptions.
 Only a builder fixing its own work on the same task may resume a session.
