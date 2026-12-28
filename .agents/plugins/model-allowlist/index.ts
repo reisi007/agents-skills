@@ -20,7 +20,7 @@ type FamilyRule = {
   settings?: Record<string, unknown>
   disabled?: boolean
 }
-type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl: string }
+type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl?: string; rulesUrl?: string }
 type Config = {
   policies: Record<string, Policy>
   familyAliases?: FamilyConfig
@@ -290,14 +290,28 @@ export default Plugin.define({
       applyPolicy(editor, config)
     })
 
-    // Fetch once before aliases so replayable transforms see current evidence.
+    // Fetch the quota document once before aliases so replayable transforms see
+    // current evidence.  A separately configured rules URL is only a worker
+    // document: when it differs from quotaUrl, refreshing it first would let a
+    // failed quota fetch fall back to worker evidence (issue #69), so skip it.
     const families = createFamilyRuntime(config)
     const quotaUrl = config.familyAliases?.quotaUrl
-    if (quotaUrl) {
+    const rulesUrl =
+      config.familyAliases?.rulesUrl ?? (config as any)?.worker?.rulesUrl
+    if (quotaUrl && rulesUrl && quotaUrl !== rulesUrl) {
       try {
         families.refresh(await fetchJson(quotaUrl))
       } catch (error) {
         reportDiagnostic("family quota refresh failed, keeping last evidence", error)
+      }
+    } else {
+      const url = quotaUrl ?? rulesUrl
+      if (url) {
+        try {
+          families.refresh(await fetchJson(url))
+        } catch (error) {
+          reportDiagnostic("family quota refresh failed, keeping last evidence", error)
+        }
       }
     }
     const familyState = { targets: {} as Targets }
