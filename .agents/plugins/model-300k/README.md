@@ -113,8 +113,7 @@ copy or symlink, then restart the service:
 ```jsonc
 "plugins": [
   "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+  "/absolute/path/to/agents-skills/.agents/plugins/model-300k"
 ]
 ```
 

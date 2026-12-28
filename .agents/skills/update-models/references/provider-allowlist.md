@@ -91,20 +91,19 @@ circulates is **not** effective in V2: with a whitelist in the global config,
 The full step-by-step guide, config snippet and troubleshooting live in
 `.agents/plugins/model-allowlist/README.md`. In short:
 
-1. Add the three repo plugin directories to the global `plugins` array (absolute
+1. Add the two repo plugin directories to the global `plugins` array (absolute
    paths, adjusted per device), so updates arrive with `git pull`:
 
    ```jsonc
    "plugins": [
      "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
-     "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
-     "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+     "/absolute/path/to/agents-skills/.agents/plugins/model-300k"
    ]
    ```
 
-   Remove any older machine copy under `~/.config/opencode/plugins/` (either
-   plugin) so the ID is not registered twice. Configured local paths must be
-   directories.
+   Remove any older machine copy of either plugin under
+   `~/.config/opencode/plugins/` so the ID is not registered twice. Configured
+   local paths must be directories.
 2. Declare **nothing** for the aliases in `providers.openai.models` — they are
    plugin-owned; keep only the empty `"openai": {}` entry that keeps the
    provider active (see the plugin README, "Why these aliases are
@@ -125,7 +124,7 @@ modes. Add or disable a model by editing `config.json` only.
 ## Verify
 
 ```sh
-opencode plugin list          # model-allowlist, model-300k, model-fallback / local
+opencode plugin list          # model-allowlist / local and model-300k / local must appear
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
   [.providerID, .id, (.limit.context|tostring)] | @tsv'
@@ -164,15 +163,12 @@ overlay runs after plugin transforms and would pin the `modelID`); keep only
 the empty `"openai": {}` entry so the provider stays active. Likewise do not
 define the plugin-owned `opencode-go/hy-flash-300k` alias under
 `providers.*.models` — global config may reference it as a `model` string only.
-Point the global `plugins` array at the three repo plugin directories
-`/absolute/path/to/agents-skills/.agents/plugins/model-allowlist`,
-`/absolute/path/to/agents-skills/.agents/plugins/model-300k` and
-`/absolute/path/to/agents-skills/.agents/plugins/model-fallback` (absolute
+Point the global `plugins` array at the two repo plugin directories
+`/absolute/path/to/agents-skills/.agents/plugins/model-allowlist` and
+`/absolute/path/to/agents-skills/.agents/plugins/model-300k` (absolute
 paths, no copy or symlink), remove any older machine copy, and read their
 READMEs for install and operation. `model-300k` creates the per-model `-300k`
-aliases; `model-fallback` owns no models: it only routes a quota-exhausted
-request along the chains in its own `config.json`.
-The allowlist `config.json` is the source of truth for the plugin decision:
+aliases. The allowlist `config.json` is the source of truth for the plugin decision:
 `policies.openai.enabled` holds the four alias IDs
 (whitelist; empty = blacklist mode, `disabled` hides individual IDs) and
 `policies.openai.limits` keeps all four at 272000. Only `openai` has a policy:
@@ -185,7 +181,6 @@ interface instead.
 Do not touch any role assignment — root, plan, build, general and explore
 stay on the configured 300k alias. Record the rule in
 `model-preferences.md` (`openaiProvider`), restart the service, and confirm
-`opencode plugin list` shows `model-allowlist`, `model-300k` and
-`model-fallback`, and `/api/model` lists exactly those four OpenAI aliases as
-enabled.
+`opencode plugin list` shows `model-allowlist` and `model-300k`, and
+`/api/model` lists exactly those four OpenAI aliases as enabled.
 ```

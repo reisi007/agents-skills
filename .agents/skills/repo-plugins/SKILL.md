@@ -1,6 +1,6 @@
 ---
 name: Repo Plugins
-description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and family aliases, the model-300k capped aliases, and the model-fallback quota fallback chains.'
+description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and family aliases, the model-300k capped aliases.'
 metadata:
   opencode/autoinvoke: false
 ---
@@ -9,10 +9,9 @@ metadata:
 
 The repo owns plugins under `.agents/plugins/`, loaded from the versioned repo:
 `git pull` updates code and config, with no machine copy or symlink. This hidden
-skill is loaded by exact ID during setup; three plugins are shipped:
-`model-allowlist` (policies, family aliases), `model-300k` (automatic capped
-aliases and label normalization) and `model-fallback` (quota/budget fallback
-chains).
+skill is loaded by exact ID during setup; two plugins are shipped:
+`model-allowlist` (policies, family aliases) and `model-300k` (automatic capped
+aliases and label normalization).
 Extended detail lives in [`references/details.md`](references/details.md).
 
 ## Install (per device)
@@ -21,20 +20,19 @@ Extended detail lives in [`references/details.md`](references/details.md).
 // ~/.config/opencode/opencode.jsonc
 "plugins": [
   "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+  "/absolute/path/to/agents-skills/.agents/plugins/model-300k"
 ]
 ```
 
 Configured local paths must be directories. Remove stale copies —
 `~/.config/opencode/plugins/openai-allowlist/` or `openai-allowlist.ts` (also an
-older `model-allowlist/` or `model-fallback/` copy, or a direct
-`model-allowlist.ts` / `model-fallback.ts`): auto-discovery would register the
-ID twice. Restart the service; a plain `reload` can report a stale catalog:
+older `model-allowlist/` copy or a direct `model-allowlist.ts`):
+auto-discovery would register the ID twice. Restart the service; a plain
+`reload` can report a stale catalog:
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist, model-300k and model-fallback / local must appear
+opencode plugin list          # model-allowlist / local and model-300k / local must appear
 ```
 
 ## What `model-allowlist` does
@@ -100,50 +98,30 @@ never be declared manually in global config. The plugin only touches
 `ctx.provider.transform`: no fetch, timer, model transform or session switch.
 Detail: `.agents/plugins/model-300k/README.md`.
 
-## Quota fallback chains (`model-fallback`)
-
-`.agents/plugins/model-fallback/config.json` maps a failed model key
-`provider/model` to an ordered chain of `provider/model[#variant]` entries;
-nested chain keys expand in place. On a quota-class error (`quotaErrorTypes`:
-`provider.quota`, `provider.free-limit`, `provider.go-limit`,
-`provider.budget-limit`, `provider.model-budget-limit`) the failed model is
-marked cooling (`retryAfterMs` or `cooldownMs` 900000, clamped to
-`minCooldownMs` 60000 / `maxCooldownMs` 86400000) and the next available entry
-is retried with `retryDelayMs` (0). Same-provider hops are transparent per
-request via `experimental.model.resolve`; a cross-provider hop (or a pick the
-resolve hook would not route) persists the session model via
-`ctx.session.switchModel`, so the session stays on it.
-No chain or no candidate leaves the original error; OpenCode still caps at 10
-retries per step; cooldowns are in-memory and reset with the service. The
-plugin owns no models and changes no root/agent selection; `model-allowlist`
-aliases are valid chain entries. Detail: `.agents/plugins/model-fallback/README.md`.
-
 ## Change procedure
 
-1. Edit `config.json` (family rules for `model-allowlist`; chains, error types,
-   cooldowns for `model-fallback`) in the repo, not a machine copy.
+1. Edit `config.json` (family rules for `model-allowlist`; provider/cap settings
+   for `model-300k`) in the repo, not a machine copy.
 2. Restart the service: `opencode service restart`.
-3. Run the unit suites and the `jq` checks below; report what changed. The
-   suites cover alias selection and fallback policy offline — there is no poll
-   interval to observe. After any config change, restart and verify; never edit
-   global config or touch a remote device unless asked.
+3. Run the unit suites and the `jq` check below; report what changed. The
+   suites cover alias selection offline — there is no poll interval to observe.
+   After any config change, restart and verify; never edit global config or
+   touch a remote device unless asked.
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs tests/model-fallback/*.test.mjs
+node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
   [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 ```
 
-Expected: `opencode plugin list` shows `model-allowlist / local`,
-`model-300k / local` and `model-fallback / local`; the four OpenAI aliases at `272000/272000`, the three active Go
+Expected: `opencode plugin list` shows `model-allowlist / local` and
+`model-300k / local`; the four OpenAI aliases at `272000/272000`, the three active Go
 family aliases (`deepseek-flash-300k`, `hy-flash-300k`, `muse-ember-300k`) forwarding to the top
 stable family version at `300000` context (`input` inherited), the
-`model-300k` per-model `-300k` rows and normalized labels (`Hy Flash (1M)`);
-`model-fallback` logs `model-fallback: …` lines on a quota failure and
-`node --test` covers its chain/cooldown policy.
+`model-300k` per-model `-300k` rows and normalized labels (`Hy Flash (1M)`).
 
 Expected results and example config edits: `references/details.md`; full
 operational detail: `.agents/plugins/model-allowlist/README.md` and
-`.agents/plugins/model-fallback/README.md`.
+`.agents/plugins/model-300k/README.md`.
