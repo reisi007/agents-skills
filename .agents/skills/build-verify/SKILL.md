@@ -26,7 +26,7 @@ An issue, scratch priority note, or TODO line is **not** a commission. Orchestra
 | Size (whole task, `git diff --shortstat`) | Who |
 |---|---|
 | ≤**5 files and ~80 diff lines** | orchestrator, inline |
-| above | **builder subagent** (target files + full specification) |
+| above (except the pure plugin-deletion carve-out in K1/K2) | **builder subagent** (target files + full specification) |
 
 When in doubt, delegate. The threshold protects planning context on long tasks
 and lets independent builders work in parallel.
@@ -34,7 +34,9 @@ and lets independent builders work in parallel.
 **Small is not the same as trivial.** Only if all four `Kleinheits-Ausnahme`
 criteria in the rule file hold may the orchestrator implement, commit and push
 without review. Use `Verify: none (Kleinheits-Ausnahme, 0 rounds)`. Permissions,
-plugins, `instructions` and hooks are never trivial. Reassess if scope grows.
+plugins, `instructions` and hooks are never trivial — except pure deletion of a
+self-contained plugin directory plus its global `plugins` entry (K2 in the rule
+file). Reassess if scope grows.
 
 Give each builder a fresh session and a complete brief, not another task's history.
 

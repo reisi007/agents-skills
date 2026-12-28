@@ -175,7 +175,13 @@ key delivers it) — here only their derivation, so the two don't drift apart.
   in `opencode.jsonc` stays in, a new field in a config file read by application
   code does not. Tool configuration is the one exception: anything touching
   permissions, plugins, `instructions`, or hooks is out even with no reader —
-  the `permissions` skill exists for that.
+  the `permissions` skill exists for that. **Pure deletion of a whole
+  self-contained plugin directory plus its global `plugins` entry is the one
+  carve-out** (decision 2026-12-28, #158): no logic is written and nothing
+  loadable remains to fail, so it stays trivia regardless of K1's file/line
+  count, provided no surviving file other than that `plugins` array is modified
+  and K4 does not apply. Leftover references in docs/CI are a separate cleanup
+  task, not part of the carve-out.
 - **Pure plumbing is text — the reader test applies to the reader, not the
   mapping.** Mapping an existing key into env changes no behavior by itself;
   the behavior lives in the reader. If the reader predates the task and is
@@ -192,8 +198,9 @@ key delivers it) — here only their derivation, so the two don't drift apart.
   `validate`, `grep`) before committing.
 - **New files are in.** A new docs file is no code risk. **Deleted ones too —
   but only docs and pure text files;** a deleted file that contained logic is
-  out. (K2 checks what is written, not what is deleted — hence the boundary
-  lives here.)
+  out, unless the task is the complete deletion of a self-contained plugin
+  directory (carve-out above). (K2 checks what is written, not what is deleted
+  — hence the boundary lives here.)
 - **"Tightened duty/threshold" is out, "rationale sentence" is in.** This is the
   sharpest open boundary of the whole exception and exactly the case that
   produces the silent failure: rephrasing a rule is harmless, tightening a duty
@@ -211,7 +218,7 @@ key delivers it) — here only their derivation, so the two don't drift apart.
 
 | in | out |
 |---|---|
-| `docs(x): clarify flag name`, typo in `AGENTS.md`, port in `.env.example`, rationale sentence for an existing rule, new docs file, new role in `opencode.jsonc`, 4 language files at 20 lines each, mapping an existing key into env (reader unchanged and predating the task), docs accompanying the change while the whole task stays under K1 | more than 5 files or more than ~80 lines (add + del, whole task), logic, control flow, API/signature change, new dependency, build/test/schema change, new field in an application-code-read config, a reader changed or introduced by this task, anything touching permissions, plugins, `instructions`, or hooks, a self-standing behavioral rule beyond the change **or tightened duty/threshold** in `AGENTS.md` or a skill |
+| `docs(x): clarify flag name`, typo in `AGENTS.md`, port in `.env.example`, rationale sentence for an existing rule, new docs file, new role in `opencode.jsonc`, 4 language files at 20 lines each, mapping an existing key into env (reader unchanged and predating the task), docs accompanying the change while the whole task stays under K1, pure deletion of a self-contained plugin directory + its global `plugins` entry (no other surviving file changed, no K4) | more than 5 files or more than ~80 lines (add + del, whole task; except the pure-deletion carve-out), logic, control flow, API/signature change, new dependency, build/test/schema change, new field in an application-code-read config, a reader changed or introduced by this task, anything touching permissions, plugins, `instructions`, or hooks (other than the pure-deletion carve-out), a self-standing behavioral rule beyond the change **or tightened duty/threshold** in `AGENTS.md` or a skill |
 
 **Discarded alternatives** (deliberately not, see `~/.config/opencode/AGENTS.todo.md`
 §Verworfen (Build-/Verify-Flow)): scrapping the exception — then every typo costs

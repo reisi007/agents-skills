@@ -1,10 +1,9 @@
 # Repo plugins — setup and verification detail
 
-Background for the hidden `repo-plugins` skill. Three versioned plugins live under
+Background for the hidden `repo-plugins` skill. Two versioned plugins live under
 `.agents/plugins/`: `model-allowlist/` (four files: `index.ts`, `policy.mjs`,
-`config.json`, `README.md`; the full operational guide is that README),
-`model-300k/` (same four-file layout; see the section below) and
-`model-fallback/` (same four-file layout; see its README and the section below).
+`config.json`, `README.md`; the full operational guide is that README) and
+`model-300k/` (same four-file layout; see the section below).
 
 ## Why the repo path matters
 
@@ -12,9 +11,9 @@ The global `plugins` array must hold an **absolute path to the directory**, e.g.
 `/absolute/path/to/agents-skills/.agents/plugins/model-allowlist`. Configured
 local paths must be directories. A machine copy or symlink would drift from
 `git pull`; a stale `~/.config/opencode/plugins/openai-allowlist/` directory or
-`openai-allowlist.ts` file (likewise an older `model-allowlist/` or
-`model-fallback/` copy or a direct `model-allowlist.ts` / `model-fallback.ts`)
-is auto-discovered and registers the same plugin ID twice. Delete those, then
+`openai-allowlist.ts` file (likewise an older `model-allowlist/` copy or a
+direct `model-allowlist.ts`) is auto-discovered and registers the same plugin ID
+twice. Delete those, then
 run `opencode service restart` — a plain `reload` can report a stale catalog.
 
 ## Policy semantics (`config.json`)
@@ -97,8 +96,7 @@ Setup performs one bounded fetch (`AbortSignal.timeout(5000)`) of `quotaUrl`
 for free-quota evidence before the provider transform; a failed fetch is
 logged and keeps the last evidence. There is no polling, no periodic wake and
 no `ctx.model.reload()` / `ctx.provider.reload()`. `model-allowlist` performs
-no session model switching and never calls `session.switchModel`; only
-`model-fallback` does that (see below).
+no session model switching and never calls `session.switchModel`.
 
 ## Automatic capped aliases (`model-300k`)
 
@@ -159,89 +157,26 @@ The plugin uses only `ctx.provider.transform` — no fetch, timers, model
 transform or `session.switchModel`. Verify with
 `node --test tests/model-300k/*.test.mjs` and the `/api/model` `jq` listing.
 
-## Quota fallback chains (`model-fallback`)
-
-`.agents/plugins/model-fallback/` is a repo-loaded plugin (`index.ts`,
-`policy.mjs`, `config.json`, `README.md`); its README is the operational guide.
-`chains` in its `config.json` maps a model key `provider/model` to an ordered
-list of `provider/model[#variant]` entries; a `#variant` is carried into the
-per-request resolve target. An entry that is itself a chain key is expanded
-recursively in place (the key stays a candidate, its own chain follows it);
-duplicates and cycles are removed, the root is never its own fallback, and
-malformed entries are skipped (and reported once at setup). Shipped chains: the
-four OpenAI 272k aliases each fall through the other three, then
-`opencode-go/deepseek-flash-300k`, then
-`opencode-go/muse-ember-300k`; `opencode-go/deepseek-flash-300k` and
-`opencode-go/hy-flash-300k` (the plugin-owned fixed 300k Hy default) fall
-through to the paid Muse Ember alias.
-
-Mechanism (OpenCode V2 hooks):
-
-- `experimental.model.resolve` runs per request and on every retry attempt.
-  While the selected model's own chain key is cooling, it assigns the first
-  non-cooling, available entry of the SAME provider to `event.model`. OpenCode
-  rejects a different provider there (`ModelUnavailableError`), so this hook
-  never crosses providers and never mutates the session.
-- `retry` fires on a failed request. Only an `error.type` in `quotaErrorTypes`
-  qualifies: `provider.quota`, `provider.free-limit`, `provider.go-limit`,
-  `provider.budget-limit`, `provider.model-budget-limit`.
-  `provider.rate-limit` and `provider.auth` are not in that set. The hook marks
-  the failed key cooling, reads the session model (`ctx.session.get`; fallback:
-  the agent's default model via `ctx.agent.get` when the session has none),
-  roots the chain at the selection when it is a configured chain key, else at
-  the attempted model, and picks the first non-cooling, available candidate of
-  any provider. A pick calls `ctx.session.switchModel` before the retry when it
-  is cross-provider or when the next resolve hook would not route it (the
-  selected key is not a cooling chain root), so the session's selected model
-  changes permanently for that session; otherwise no switch happens and the
-  next resolve routes per request. Either way the hook sets
-  `event.decision = { retry: true, delay: retryDelayMs }`, because quota errors
-  are normally terminal.
-
-Cooldown: `retryAfterMs` when finite and non-negative, else `cooldownMs`
-(900000), clamped to `[minCooldownMs 60000, maxCooldownMs 86400000]`. The
-store is in-memory only and resets with the service; expiry is exclusive at
-`expiry <= now`. Availability comes from `(await ctx.model.list()).data`,
-treating only `enabled !== false` as available; a failed catalog read skips
-the filter instead of disabling the chain. No chain or no candidate leaves the
-original error (the cooldown is still recorded).
-
-Limits: no proactive quota API — the first failure is always paid; OpenCode's
-hard cap of 10 retries per step remains; a cross-provider hop persists for the
-session. The plugin calls no `model.reload`, owns no models and changes no
-alias, root or `agents.<role>.model`; `model-allowlist` aliases are valid chain
-keys and entries.
-
-Verification: `node --test tests/model-fallback/*.test.mjs` covers the pure
-policy (`policy.mjs`: parse/format/modelKey, chain expansion, quota
-classification, cooldown formula and store, `planResolve`/`planRetry`) and the
-wiring/config text (`wiring.test.mjs`: both hooks, retry-only `switchModel`,
-shipped keys and types). `opencode plugin list` shows `model-fallback / local`.
-Service log lines are `model-fallback: <key> is cooling down; request routed to
-<target>`, `model-fallback: <key>: quota exhausted (<type>); session switched
-to <target>`, `model-fallback: <key>: quota exhausted (<type>); retrying on
-<target>`, or `model-fallback: <key>: quota exhausted (<type>), no chain
-candidate available; cooldown <ms>ms`.
-
 ## Example config edits
 
-Edit `familyAliases.families` or `policies` in `.agents/plugins/model-allowlist/config.json`
-and `chains` in `.agents/plugins/model-fallback/config.json` only; keep every
-alias plugin-owned (never declare them under `providers.*.models` in global
-config). After any edit: `opencode service restart`, then the checks below.
+Edit `familyAliases.families` or `policies` in `.agents/plugins/model-allowlist/config.json`,
+or `providerIDs`, `contextCap`, `aliasSuffix` or `nameSuffix` in
+`.agents/plugins/model-300k/config.json` only; keep every alias plugin-owned
+(never declare them under `providers.*.models` in global config). After any
+edit: `opencode service restart`, then the checks below.
 
 ## Expected verification output
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs tests/model-fallback/*.test.mjs
+node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
   [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 ```
 
-`opencode plugin list` shows `model-allowlist / local`, `model-300k / local` and
-`model-fallback / local`. The `jq` filter
+`opencode plugin list` shows `model-allowlist / local` and
+`model-300k / local`. The `jq` filter
 shows under `openai` exactly the four stable aliases at `272000`/`272000`, plus
 under `opencode-go` the active `deepseek-flash-300k` / `hy-flash-300k` /
 `muse-ember-300k` family aliases pointing at the top stable family version,

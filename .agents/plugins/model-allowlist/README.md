@@ -21,14 +21,13 @@ plain `reload` can report a stale catalog:
 // ~/.config/opencode/opencode.jsonc
 "plugins": [
   "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-300k",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-fallback"
+  "/absolute/path/to/agents-skills/.agents/plugins/model-300k"
 ]
 ```
 
 ```sh
 opencode service restart
-opencode plugin list          # model-allowlist, model-300k, model-fallback / local
+opencode plugin list          # model-allowlist / local and model-300k / local must appear
 ```
 
 The four versioned files are:

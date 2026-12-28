@@ -41,12 +41,7 @@
   `hy-flash-300k` family alias suppresses that duplicate). All `-300k` aliases are
   plugin-owned and never declared manually under `providers.*.models`; see that
   README.
-- Load `.agents/plugins/model-fallback/` by absolute path in the same `plugins`
-  array, without copying. Quota/budget errors retry the next chain entry.
-  Routable same-provider hops are transparent; cross-provider or unroutable
-  hops switch the session model before retrying. Chains use existing aliases
-  or catalog models, never own models or change root/agent assignments.
 - The hidden `repo-plugins` skill (load by exact ID) covers repo-loaded plugin
-  installation, family/capped aliases and fallback chains.
+  installation and family/capped aliases.
 - Bootstrap work then loads `project-setup` and `permissions` **by exact ID**
   (both are hidden, §7).
