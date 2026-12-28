@@ -73,7 +73,7 @@
         "direction": "ceiling",
         "baseline": "fixed",
         "tier": "fast",
-        "description": "regular files under .agents/plugins/model-allowlist/, counted recursively; index.ts and its README are the intended minimum",
+        "description": "largest per-directory file count under .agents/plugins/, counted recursively; index.ts and its README are the intended minimum",
         "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-files"] }
       },
       "plugin-file-max-lines": {
@@ -83,7 +83,7 @@
         "direction": "ceiling",
         "baseline": "fixed",
         "tier": "fast",
-        "description": "longest single file under .agents/plugins/model-allowlist/ in wc -l semantics; ceiling 400 lines per file",
+        "description": "longest single file under .agents/plugins/ in wc -l semantics; ceiling 400 lines per file",
         "count": { "command": ["node", "scripts/plugin-budget.mjs", "plugin-file-max-lines"] }
       }
     }
