@@ -73,11 +73,42 @@ function parseDescription(fm, file) {
 }
 
 // `metadata:\n  opencode/autoinvoke: false` — the value may be quoted.
-const HIDDEN = /^\s*(?:opencode\/)?autoinvoke:\s*['"]?false['"]?\s*$/m;
+const HIDDEN_AUTOINVOKE = /^\s*(?:opencode\/)?autoinvoke:\s*['"]?false['"]?\s*$/m;
+// OpenCode V2 also hides a skill when top-level `disable-model-invocation`
+// is truthy; the budget's supported subset mirrors that.
+const DISABLE_MODEL_INVOCATION = /^\s*disable-model-invocation:\s*(?:true|yes|on|1)\s*$/im;
+function isHidden(fmText) {
+  return HIDDEN_AUTOINVOKE.test(fmText) || DISABLE_MODEL_INVOCATION.test(fmText);
+}
 
 // --- measurement -------------------------------------------------------------
 
 function measure() {
+  // OpenCode V2 allows skills nested up to 6 levels deep; this budget only
+  // supports the flat `.agents/skills/<name>/SKILL.md` form. Reject a nested
+  // layout instead of silently skipping it.
+  const allSkillFiles = [];
+  const walk = (dir, depth) => {
+    let entries;
+    try {
+      entries = readdirSync(dir, { withFileTypes: true });
+    } catch {
+      return;
+    }
+    for (const entry of entries) {
+      const path = join(dir, entry.name);
+      if (entry.isFile() && entry.name === 'SKILL.md') allSkillFiles.push(path);
+      else if (entry.isDirectory() && depth < 6) walk(path, depth + 1);
+    }
+  };
+  walk(SKILLS_DIR, 0);
+  const topLevel = allSkillFiles.filter((path) => {
+    const rel = path.slice(SKILLS_DIR.length + 1).split(/[/\\]/);
+    return rel.length === 2 && rel[1] === 'SKILL.md';
+  });
+  if (allSkillFiles.length !== topLevel.length)
+    fail(`unsupported nested skill layout in ${SKILLS_DIR}`);
+
   let ids;
   try {
     ids = readdirSync(SKILLS_DIR, { withFileTypes: true })
@@ -101,7 +132,7 @@ function measure() {
     }
     const fm = frontmatterLines(text);
     if (!fm) fail(`no frontmatter in ${file}`);
-    if (HIDDEN.test(fm.join('\n'))) {
+    if (isHidden(fm.join('\n'))) {
       hiddenCount++;
       continue;
     }
