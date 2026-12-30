@@ -23,8 +23,8 @@
       "reason": "Constant 400-line ceiling for local-plugin files (index.ts and README): deliberate quality budget, reviewed in README"
     },
     "plugin-files": {
-      "value": 4,
-      "reason": "Constant ceiling of four files for the repo-loaded plugin directory (index.ts, README + one helper each)"
+      "value": 5,
+      "reason": "One separate access-policy helper for ordered rules and session guards (#163); unchanged 400-line per-file ceiling"
     },
     "rule-file-max-lines": {
       "value": 27,
