@@ -1,127 +1,84 @@
 ---
 name: Repo Plugins
-description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode plugins on a device: absolute plugins array path, no machine copy/symlink, service restart, the model-allowlist OpenAI policy and family aliases, the model-300k capped aliases.'
+description: 'TRIGGER when installing, configuring, updating or verifying the repo-loaded OpenCode model-policy plugin on a device: absolute plugins array path, no machine copy/symlink, service restart, modular provider allowlist, latest family aliases, and configurable capped variants.'
 metadata:
   opencode/autoinvoke: false
 ---
 
-# Repo Plugins — install and use the versioned OpenCode plugins
+# Repo Plugins — install and use the versioned model policy plugin
 
-The repo owns plugins under `.agents/plugins/`, loaded from the versioned repo:
-`git pull` updates code and config, with no machine copy or symlink. This hidden
-skill is loaded by exact ID during setup; two plugins are shipped:
-`model-allowlist` (policies, family aliases) and `model-300k` (automatic capped
-aliases and label normalization).
-Extended detail lives in [`references/details.md`](references/details.md).
+The repo owns one OpenCode plugin: `.agents/plugins/model-policy/`.
+It has two independent modules, provider allowlist/limits and alias
+generation, but one entrypoint and deterministic order. The details
+and migration are in [plugin README](../../plugins/model-policy/README.md)
+and [references/details.md](references/details.md).
 
-## Install (per device)
+## Install or migrate
 
 ```jsonc
 // ~/.config/opencode/opencode.jsonc
 "plugins": [
-  "/absolute/path/to/agents-skills/.agents/plugins/model-allowlist",
-  "/absolute/path/to/agents-skills/.agents/plugins/model-300k"
+  "/absolute/path/to/agents-skills/.agents/plugins/model-policy"
 ]
 ```
 
-Configured local paths must be directories. Remove stale copies —
-`~/.config/opencode/plugins/openai-allowlist/` or `openai-allowlist.ts` (also an
-older `model-allowlist/` copy or a direct `model-allowlist.ts`):
-auto-discovery would register the ID twice. Restart the service; a plain
-`reload` can report a stale catalog:
+Local paths must be directories. Replace both old `model-allowlist` and
+`model-300k` entries; remove stale auto-discovered copies and direct .ts
+files, never load old and new IDs together. Keep unrelated config unchanged.
+If root/agent references still use `-300k`, retain that cap by setting
+`{"contextCap": 300000}` externally, or with user approval migrate affected
+references to `-350k` (or the configured suffix). Back up JSONC first.
+Never declare generated alias definitions under `providers.*.models`:
+the late overlay pins forwarding. Restart and verify, do not edit a remote
+device unless asked.
 
-```sh
-opencode service restart
-opencode plugin list          # model-allowlist / local and model-300k / local must appear
+## External config
+
+`~/.config/opencode/model-policy.json` (XDG supported), or absolute file
+via service environment `OPENCODE_MODEL_POLICY_CONFIG`:
+
+```json
+{
+  "contextCap": 350000,
+  "modules": { "allowlist": true, "aliases": true }
+}
 ```
 
-## What `model-allowlist` does
+350000 is default; suffixes are derived. `providerIDs` scopes direct
+aliases, labels and shared-cap Go families. Optional `policies` replaces
+the bundled policy map; never assume omission preserves a provider. Invalid
+explicit config or invalid default-file content leaves the bundled
+allowlist only, no aliases. Both modules false means no hooks or fetch.
+Allowlist alone with default OpenAI whitelist hides native models because
+those aliases do not exist; re-enable aliases or explicitly configure
+permitted native IDs, never silently substitute uncapped sources.
 
-`.agents/plugins/model-allowlist/config.json` is the versioned source of truth.
-Only `openai` has a policy: a whitelist of the four stable OpenAI aliases, each
-capped at `limit.context` / `limit.input` = `272000`; every other — including
-future — OpenAI model is disabled. Providers with no policy (including
-`opencode-go`) are untouched by a policy. No `*-free` target; root and every
-`agents.<role>.model` stay on the configured 300k alias.
+## Deterministic model pipeline
 
-## Family aliases
+Resolve family targets from native catalog first, check alias permission
+before materialization, materialize aliases with exact downward caps,
+apply latest-only visibility when allowlist enabled, then add nonduplicate
+direct caps. Final model transform enforces allowlist/limits and creates
+nothing. Do not reorder arbitrarily. No poll, session switch or reload.
+Default OpenAI policy whitelists exactly four fixed 272k aliases; it never
+raises native context/input. Shared Go family aliases and direct variants
+derive the configured cap (350k default) and retain forwarding/cost/variants.
+Originals remain selectable except when policy visibility excludes them.
 
-The plugin also defines seven `familyAliases` rules (seven active picker
-aliases), keyed `provider/family` in `config.json`: OpenAI
-`luna-272k` / `terra-272k` / `sol-272k` / `astra-272k`
-(all capped 272000/272000) and OpenCode Go `deepseek-flash-300k` /
-`hy-flash-300k` (`Hy Flash (300k)`, currently Hy4, the fixed plugin-owned
-300k Hy default) / `muse-ember-300k` (all capped at `300000` context, `input`
-inherited). They forward to the highest **stable
-numeric version** of their family in the **same provider's registered catalog**
-(`gpt-6` < `gpt-6.1`, DeepSeek v4.1 < v5, Hy4 < Hy5). A version comes from the
-anchored config regex's named `version` group on the model ID — never from
-release dates. Prereleases rank below finals, deprecated candidates are excluded,
-unknown/ambiguous candidates fail closed and keep the last good target with a
-diagnostic. A single eligible candidate still gets its alias. Free is eligible
-only with positively verified unlimited quota in the same provider/family; the
-current tracker has none, so Free is excluded.
-
-All family aliases are **plugin-owned**: never define them under
-`providers.*.models` in global `opencode.jsonc` (its late overlay would pin
-their `modelID`); global config may reference plugin-owned alias IDs such
-as `opencode-go/hy-flash-300k` as `model` strings only. The Luna/Terra
-entries were migrated out of global config; Sol/Astra exist only as
-plugin-owned aliases. Root and all agent model assignments were not changed.
-One bounded tracker fetch at `quotaUrl` supplies free-quota evidence before
-the provider transform; there is no polling, periodic wake or reload. A failed
-fetch keeps the last valid state and logs a diagnostic. Detail:
-`references/details.md` and the plugin README.
-
-## Capped aliases for large models (`model-300k`)
-
-`.agents/plugins/model-300k/` creates one picker alias for every non-disabled
-model of each configured provider (`opencode-go` and `opencode`) whose
-`limit.context` is above the `300000` cap in its `config.json`. Alias IDs get
-`-300k`; labels get ` (300k)` after stripping word `latest`, dotted and
-standalone versions (`V4.1`, `GPT-5`), versions attached to a letter word
-(`Hy4.1` → `Hy`), release stamps (`1214`) and compact family markers (`Hy4`).
-One-letter identity names such as `o3`, Free and Contributor tiers are
-preserved; `Hy4.1 flash` and stale `Hy. flash (1M)` normalize to `Hy Flash`.
-Free models are included. Two dedupe rules apply per provider: no alias when
-its ID already exists in that provider, and no alias when another static capped
-alias of the same provider already forwards to the same target model ID (e.g.
-model-allowlist's `deepseek-flash-300k` covering `deepseek-v4.1-flash`, and the
-active family alias `hy-flash-300k` covering `hy4-flash`, so no duplicate direct
-`hy4-flash-300k` alias is planned); an alias in one provider never suppresses a
-same-ID model in the other. Per-model rows include
-`opencode/muse-ember-1.1-free-300k`. Uncapped catalog originals of
-`opencode-go` and `opencode` get display-only `<sanitized name> (<window>)`
-labels (e.g. `DeepSeek Flash (1M)`, `Hy Flash (1M)`, `MiMo-Flash Free (200k)`);
-no model ID or limit changes. All `-300k` aliases are plugin-owned and must
-never be declared manually in global config. The plugin only touches
-`ctx.provider.transform`: no fetch, timer, model transform or session switch.
-Detail: `.agents/plugins/model-300k/README.md`.
-
-## Change procedure
-
-1. Edit `config.json` (family rules for `model-allowlist`; provider/cap settings
-   for `model-300k`) in the repo, not a machine copy.
-2. Restart the service: `opencode service restart`.
-3. Run the unit suites and the `jq` check below; report what changed. The
-   suites cover alias selection offline — there is no poll interval to observe.
-   After any config change, restart and verify; never edit global config or
-   touch a remote device unless asked.
+## Verify
 
 ```sh
-node --test tests/model-allowlist/*.test.mjs tests/model-300k/*.test.mjs
+node --test tests/model-policy/*.test.mjs
+opencode service restart
 opencode plugin list
 opencode api get /api/model | jq -r '
   .data[] | select(.enabled == true) |
   [.providerID, .id, .name, .modelID, (.limit.context|tostring), (.limit.input|tostring)] | @tsv'
 ```
 
-Expected: `opencode plugin list` shows `model-allowlist / local` and
-`model-300k / local`; the four OpenAI aliases at `272000/272000`, the three active Go
-family aliases (`deepseek-flash-300k`, `hy-flash-300k`, `muse-ember-300k`) forwarding to the top
-stable family version at `300000` context (`input` inherited), the
-`model-300k` per-model `-300k` rows and normalized labels (`Hy Flash (1M)`).
-
-Expected results and example config edits: `references/details.md`; full
-operational detail: `.agents/plugins/model-allowlist/README.md` and
-`.agents/plugins/model-300k/README.md`.
+Expected with shipped settings: one `model-policy / local` entry; four
+OpenAI aliases (Luna/Terra/Sol/Astra 272000 context/input, if available),
+three Go family aliases (DeepSeek Flash, Hy Flash, Muse Ember, 350000
+context ceiling), no duplicate direct same-cap alias. Other qualifying
+Opencode/Go catalog originals get one cap alias. Actual configured cap,
+provider scope, module switches and source limits determine results.

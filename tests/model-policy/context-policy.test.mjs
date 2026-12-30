@@ -12,12 +12,13 @@ import {
   planCappedAliases,
   planLabelRenames,
   sanitizeName,
-} from "../../.agents/plugins/model-300k/policy.mjs";
+  resolveContextCapConfig,
+} from "../../.agents/plugins/model-policy/policy.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CONFIG = JSON.parse(
-  readFileSync(join(ROOT, ".agents", "plugins", "model-300k", "config.json"), "utf8"),
-);
+const CONFIG = resolveContextCapConfig((({providerIDs, contextCap}) => ({providerIDs, contextCap}))(JSON.parse(
+  readFileSync(join(ROOT, ".agents", "plugins", "model-policy", "config.json"), "utf8"),
+)));
 
 const model = (providerID, id, extra = {}) => ({
   id,
@@ -94,7 +95,7 @@ test("sanitizeName cleans attached dotted versions and canonicalizes Hy Flash", 
   assert.equal(sanitizeName("Hy4 Flash"), "Hy Flash");
   // Stale already-rewritten labels with a dangling dot/space replay cleanly.
   assert.equal(sanitizeName("Hy. flash (1M)"), "Hy Flash");
-  assert.equal(sanitizeName("Hy. flash Free (300k)"), "Hy Flash Free");
+  assert.equal(sanitizeName("Hy. flash Free (350k)"), "Hy Flash Free");
   assert.equal(sanitizeName("Hy Flash (1M)"), "Hy Flash");
   assert.equal(sanitizeName(sanitizeName("Hy4.1 flash")), "Hy Flash");
   assert.equal(sanitizeName(sanitizeName("Hy. flash (1M)")), "Hy Flash");
@@ -109,7 +110,7 @@ test("sanitizeName collapses repeated whitespace and dashes and trims", () => {
 test("sanitizeName strips trailing window markers and dash noise idempotently", () => {
   assert.equal(sanitizeName("DeepSeek Flash (1M)"), "DeepSeek Flash");
   assert.equal(sanitizeName("SubQ Savant Free (4M)"), "SubQ Savant Free");
-  assert.equal(sanitizeName("DeepSeek Flash (300k)"), "DeepSeek Flash");
+  assert.equal(sanitizeName("DeepSeek Flash (350k)"), "DeepSeek Flash");
   assert.equal(sanitizeName("MiMo-V2.6-Flash Free"), "MiMo-Flash Free");
 });
 
@@ -148,12 +149,12 @@ test("formatWindow renders a real context window or undefined", () => {
   assert.equal(formatWindow(1048576), "1M");
   assert.equal(formatWindow(4194304), "4M");
   assert.equal(formatWindow(1000000), "1M");
-  assert.equal(formatWindow(300000), "300k");
+  assert.equal(formatWindow(350000), "350k");
   assert.equal(formatWindow(200000), "200k");
   assert.equal(formatWindow(262144), "262k");
   assert.equal(formatWindow(999), "999");
   assert.equal(formatWindow(0), undefined);
-  assert.equal(formatWindow("300000"), undefined);
+  assert.equal(formatWindow("350000"), undefined);
   assert.equal(formatWindow(undefined), undefined);
 });
 
@@ -171,12 +172,12 @@ test("planLabelRenames renames enabled originals of configured providers only", 
       name: "Big Pickle",
       limit: { context: 200000 },
     }),
-    model("opencode-go", "alias", { modelID: "deepseek-v4.1-flash", name: "DeepSeek Flash (300k)" }),
+    model("opencode-go", "alias", { modelID: "deepseek-v4.1-flash", name: "DeepSeek Flash (350k)" }),
     model("opencode-go", "hy4-flash", { name: "Hy4 flash", limit: { context: 1048576 } }),
-    model("opencode-go", "hy-flash-300k", {
+    model("opencode-go", "hy-flash-350k", {
       modelID: "hy4-flash",
-      name: "Hy Flash (300k)",
-      limit: { context: 300000 },
+      name: "Hy Flash (350k)",
+      limit: { context: 350000 },
     }),
     model("opencode-go", "gpt-5", {
       name: "GPT-5",
@@ -197,17 +198,17 @@ test("planLabelRenames renames enabled originals of configured providers only", 
     { providerID: "opencode-go", id: "hy4-flash", name: "Hy Flash (1M)" },
     { providerID: "opencode-go", id: "gpt-5", name: "GPT (500k)" },
   ]);
-  // The 300k alias label keeps its context-variant meaning (never renamed).
+  // The 350k alias label keeps its context-variant meaning (never renamed).
   assert.deepEqual(
     planLabelRenames([
-      model("opencode-go", "hy-flash-300k", {
+      model("opencode-go", "hy-flash-350k", {
         modelID: "hy4-flash",
-        name: "Hy Flash (300k)",
-        limit: { context: 300000 },
+        name: "Hy Flash (350k)",
+        limit: { context: 350000 },
       }),
-      model("opencode-go", "concrete-300k", {
-        name: "Concrete (300k)",
-        limit: { context: 300000 },
+      model("opencode-go", "concrete-350k", {
+        name: "Concrete (350k)",
+        limit: { context: 350000 },
       }),
     ], CONFIG),
     [],
@@ -266,7 +267,7 @@ test("planLabelRenames fixes real Hy4.1 labels and stale Hy. flash replay idempo
     }),
     model("opencode-go", "hy4.1-flash-free", {
       name: "Hy4.1 flash Free",
-      limit: { context: 300000 },
+      limit: { context: 350000 },
     }),
     model("opencode-go", "stale-hy", {
       name: "Hy. flash (1M)",
@@ -276,7 +277,7 @@ test("planLabelRenames fixes real Hy4.1 labels and stale Hy. flash replay idempo
   const plans = planLabelRenames(catalog, CONFIG);
   assert.deepEqual(plans, [
     { providerID: "opencode-go", id: "hy4.1-flash", name: "Hy Flash (1M)" },
-    { providerID: "opencode-go", id: "hy4.1-flash-free", name: "Hy Flash Free (300k)" },
+    { providerID: "opencode-go", id: "hy4.1-flash-free", name: "Hy Flash Free (350k)" },
     { providerID: "opencode-go", id: "stale-hy", name: "Hy Flash (1M)" },
   ]);
 
@@ -286,7 +287,7 @@ test("planLabelRenames fixes real Hy4.1 labels and stale Hy. flash replay idempo
   assert.deepEqual(applyLabelRenames(editor, CONFIG), []);
   assert.equal(editor.updates.length, plans.length);
   assert.equal(editor.getModel("opencode-go", "hy4.1-flash").name, "Hy Flash (1M)");
-  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-free").name, "Hy Flash Free (300k)");
+  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-free").name, "Hy Flash Free (350k)");
   assert.equal(editor.getModel("opencode-go", "stale-hy").name, "Hy Flash (1M)");
 
   // Capped aliases built from real/stale names are also clean and idempotent.
@@ -294,7 +295,7 @@ test("planLabelRenames fixes real Hy4.1 labels and stale Hy. flash replay idempo
     model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" }),
   ]);
   const aliasPlans = applyCappedAliases(aliasEditor, CONFIG);
-  assert.deepEqual(aliasPlans.map((p) => p.name), ["Hy Flash (300k)"]);
+  assert.deepEqual(aliasPlans.map((p) => p.name), ["Hy Flash (350k)"]);
   assert.deepEqual(applyCappedAliases(aliasEditor, CONFIG), []);
 });
 
@@ -310,12 +311,12 @@ test("planCappedAliases keeps the Contributor marker in capped alias labels", ()
     }),
   ], CONFIG);
   assert.deepEqual(plans.map((p) => p.id), [
-    "beam-contributor-300k",
-    "muse-spark-1.3-contributor-300k",
+    "beam-contributor-350k",
+    "muse-spark-1.3-contributor-350k",
   ]);
   assert.deepEqual(plans.map((p) => p.name), [
-    "Beam Contributor (300k)",
-    "Muse Spark Contributor (300k)",
+    "Beam Contributor (350k)",
+    "Muse Spark Contributor (350k)",
   ]);
 });
 
@@ -342,11 +343,11 @@ test("applyLabelRenames changes only the name and is idempotent", () => {
 });
 
 test("aliasIDFor appends the suffix once and refuses an already suffixed ID", () => {
-  assert.equal(aliasIDFor("hy4-flash", CONFIG.aliasSuffix), "hy4-flash-300k");
-  assert.equal(aliasIDFor("hy4-flash-300k", CONFIG.aliasSuffix), undefined);
+  assert.equal(aliasIDFor("hy4-flash", CONFIG.aliasSuffix), "hy4-flash-350k");
+  assert.equal(aliasIDFor("hy4-flash-350k", CONFIG.aliasSuffix), undefined);
   assert.equal(
     aliasIDFor("subq-savant-1.4-free", CONFIG.aliasSuffix),
-    "subq-savant-1.4-free-300k",
+    "subq-savant-1.4-free-350k",
   );
   assert.equal(aliasIDFor(undefined, CONFIG.aliasSuffix), undefined);
   assert.equal(aliasIDFor("hy4-flash", ""), "hy4-flash");
@@ -360,12 +361,12 @@ test("planCappedAliases filters provider, enabled, real model and context thresh
     model("opencode-go", "off", { enabled: false }),
     model("opencode-go", "unset", { enabled: undefined }),
     model("opencode-go", "alias", { modelID: "a-big" }),
-    model("opencode-go", "exact", { limit: { context: 300000 } }),
-    model("opencode-go", "below", { limit: { context: 299999 } }),
+    model("opencode-go", "exact", { limit: { context: 350000 } }),
+    model("opencode-go", "below", { limit: { context: 349999 } }),
     model("opencode-go", "str", { limit: { context: "900000" } }),
-    model("opencode-go", "over", { limit: { context: 300001 } }),
+    model("opencode-go", "over", { limit: { context: 350001 } }),
   ], CONFIG);
-  assert.deepEqual(plans.map((p) => p.id), ["a-big-300k", "unset-300k", "over-300k"]);
+  assert.deepEqual(plans.map((p) => p.id), ["a-big-350k", "unset-350k", "over-350k"]);
   assert.deepEqual(plans.map((p) => p.providerID), ["opencode-go", "opencode-go", "opencode-go"]);
 });
 
@@ -379,27 +380,27 @@ test("planCappedAliases creates an alias for an opencode model above the cap", (
   assert.deepEqual(plans, [
     {
       providerID: "opencode",
-      id: "muse-ember-1.1-free-300k",
+      id: "muse-ember-1.1-free-350k",
       modelID: "muse-ember-1.1-free",
-      name: "Muse Ember Free (300k)",
-      limit: { context: 300000 },
+      name: "Muse Ember Free (350k)",
+      limit: { context: 350000 },
     },
   ]);
 });
 
 test("planCappedAliases gives opencode models at or below the cap no alias", () => {
   const plans = planCappedAliases([
-    model("opencode", "at-cap", { limit: { context: 300000 } }),
+    model("opencode", "at-cap", { limit: { context: 350000 } }),
     model("opencode", "below-cap", { limit: { context: 200000 } }),
   ], CONFIG);
   assert.deepEqual(plans, []);
 });
 
 test("planCappedAliases dedupes per provider, not globally", () => {
-  const goAlias = model("opencode-go", "x-300k", {
+  const goAlias = model("opencode-go", "x-350k", {
     modelID: "X",
-    name: "X (300k)",
-    limit: { context: 300000 },
+    name: "X (350k)",
+    limit: { context: 350000 },
   });
   const models = [
     model("opencode-go", "X", { name: "X" }),
@@ -409,14 +410,14 @@ test("planCappedAliases dedupes per provider, not globally", () => {
   // A capped alias in opencode-go must not suppress opencode's alias.
   assert.deepEqual(
     planCappedAliases(models, CONFIG).map((p) => `${p.providerID}/${p.id}`),
-    ["opencode/X-300k"],
+    ["opencode/X-350k"],
   );
 
   // And the reverse: an opencode alias must not suppress opencode-go's.
-  const opencodeAlias = model("opencode", "x-300k", {
+  const opencodeAlias = model("opencode", "x-350k", {
     modelID: "X",
-    name: "X (300k)",
-    limit: { context: 300000 },
+    name: "X (350k)",
+    limit: { context: 350000 },
   });
   const reverse = [
     model("opencode-go", "X", { name: "X" }),
@@ -425,21 +426,21 @@ test("planCappedAliases dedupes per provider, not globally", () => {
   ];
   assert.deepEqual(
     planCappedAliases(reverse, CONFIG).map((p) => `${p.providerID}/${p.id}`),
-    ["opencode-go/X-300k"],
+    ["opencode-go/X-350k"],
   );
 });
 
 test("planCappedAliases skips a generated ID that already exists", () => {
   const models = [
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash" }),
-    model("opencode-go", "hy4-flash-300k", {
+    model("opencode-go", "hy4-flash-350k", {
       modelID: "hy4-flash",
-      name: "Hy4 Flash (300k)",
-      limit: { context: 300000 },
+      name: "Hy4 Flash (350k)",
+      limit: { context: 350000 },
     }),
   ];
   assert.deepEqual(planCappedAliases(models, CONFIG), []);
-  // A differently suffixed capped alias does not occupy the -300k ID.
+  // A differently suffixed capped alias does not occupy the -350k ID.
   const other = [
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash" }),
     model("opencode-go", "hy4-flash-500k", {
@@ -448,29 +449,29 @@ test("planCappedAliases skips a generated ID that already exists", () => {
       limit: { context: 500000 },
     }),
   ];
-  assert.deepEqual(planCappedAliases(other, CONFIG).map((p) => p.id), ["hy4-flash-300k"]);
+  assert.deepEqual(planCappedAliases(other, CONFIG).map((p) => p.id), ["hy4-flash-350k"]);
 });
 
 test("planCappedAliases skips any capped alias already covering the same model", () => {
   const models = [
     model("opencode-go", "deepseek-v4.1-flash", { name: "DeepSeek V4.1 Flash 1214" }),
-    model("opencode-go", "deepseek-flash-300k", {
+    model("opencode-go", "deepseek-flash-350k", {
       modelID: "deepseek-v4.1-flash",
-      name: "DeepSeek Flash (300k)",
-      limit: { context: 300000 },
+      name: "DeepSeek Flash (350k)",
+      limit: { context: 350000 },
     }),
   ];
   assert.deepEqual(planCappedAliases(models, CONFIG), []);
   // A capped alias with a different display name still covers the model and
-  // suppresses generation (one capped alias per source): model-allowlist's
-  // enabled family alias `hy-flash-300k` already covers `hy4-flash`, so
-  // model-300k must not plan a duplicate direct `hy4-flash-300k` alias.
+  // suppresses generation (one capped alias per source): model-policy's
+  // enabled family alias `hy-flash-350k` already covers `hy4-flash`, so
+  // model-policy must not plan a duplicate direct `hy4-flash-350k` alias.
   const other = [
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash 1214" }),
-    model("opencode-go", "hy-flash-300k", {
+    model("opencode-go", "hy-flash-350k", {
       modelID: "hy4-flash",
-      name: "Hy Flash (300k)",
-      limit: { context: 300000 },
+      name: "Hy Flash (350k)",
+      limit: { context: 350000 },
     }),
   ];
   assert.deepEqual(planCappedAliases(other, CONFIG), []);
@@ -479,10 +480,10 @@ test("planCappedAliases skips any capped alias already covering the same model",
 test("planCappedAliases covers a source already capped by a static alias of another name", () => {
   const catalog = [
     model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" }),
-    model("opencode-go", "custom-300k", {
+    model("opencode-go", "custom-350k", {
       modelID: "hy4.1-flash",
-      name: "Custom (300k)",
-      limit: { context: 300000 },
+      name: "Custom (350k)",
+      limit: { context: 350000 },
     }),
   ];
   assert.deepEqual(planCappedAliases(catalog, CONFIG), []);
@@ -490,14 +491,14 @@ test("planCappedAliases covers a source already capped by a static alias of anot
   // Without a static alias covering the source, the direct cap alias is built.
   const uncovered = [model("opencode-go", "hy4.1-flash", { name: "Hy4.1 flash" })];
   const plans = planCappedAliases(uncovered, CONFIG);
-  assert.deepEqual(plans.map((p) => p.id), ["hy4.1-flash-300k"]);
-  assert.equal(plans[0].name, "Hy Flash (300k)");
-  assert.equal(plans[0].limit.context, 300000);
+  assert.deepEqual(plans.map((p) => p.id), ["hy4.1-flash-350k"]);
+  assert.equal(plans[0].name, "Hy Flash (350k)");
+  assert.equal(plans[0].limit.context, 350000);
 
   const editor = fakeProviderEditor(uncovered);
   const first = applyCappedAliases(editor, CONFIG);
-  assert.deepEqual(first.map((p) => p.id), ["hy4.1-flash-300k"]);
-  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-300k").modelID, "hy4.1-flash");
+  assert.deepEqual(first.map((p) => p.id), ["hy4.1-flash-350k"]);
+  assert.equal(editor.getModel("opencode-go", "hy4.1-flash-350k").modelID, "hy4.1-flash");
   assert.deepEqual(applyCappedAliases(editor, CONFIG), []);
   assert.equal(editor.updates.length, 1);
 });
@@ -509,25 +510,25 @@ test("hidden older models get no stale capped alias; latest keeps its cap alias"
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash", enabled: false }),
     model("opencode-go", "hy5-flash", { name: "Hy5 Flash" }),
   ], CONFIG);
-  assert.deepEqual(plans.map((p) => p.id), ["hy5-flash-300k"]);
+  assert.deepEqual(plans.map((p) => p.id), ["hy5-flash-350k"]);
   assert.equal(plans[0].modelID, "hy5-flash");
-  assert.equal(plans[0].name, "Hy Flash (300k)");
+  assert.equal(plans[0].name, "Hy Flash (350k)");
 
   // When the family alias already caps the latest target, no duplicate direct
   // alias is planned and the hidden old target cannot add one either.
   const catalog = [
     model("opencode-go", "hy4-flash", { name: "Hy4 Flash", enabled: false }),
     model("opencode-go", "hy5-flash", { name: "Hy5 Flash" }),
-    model("opencode-go", "hy-flash-300k", {
+    model("opencode-go", "hy-flash-350k", {
       modelID: "hy5-flash",
-      name: "Hy Flash (300k)",
-      limit: { context: 300000 },
+      name: "Hy Flash (350k)",
+      limit: { context: 350000 },
     }),
   ];
   assert.deepEqual(planCappedAliases(catalog, CONFIG), []);
   const editor = fakeProviderEditor(catalog);
   assert.deepEqual(applyCappedAliases(editor, CONFIG), []);
-  assert.equal(editor.getModel("opencode-go", "hy-flash-300k").enabled, true);
+  assert.equal(editor.getModel("opencode-go", "hy-flash-350k").enabled, true);
 });
 
 test("planCappedAliases includes free models and preserves other limits", () => {
@@ -535,9 +536,9 @@ test("planCappedAliases includes free models and preserves other limits", () => 
     model("opencode-go", "subq-savant-1.4-free", { name: "SubQ Savant 1.4 Free 1017" }),
   ], CONFIG);
   assert.equal(plans.length, 1);
-  assert.equal(plans[0].id, "subq-savant-1.4-free-300k");
-  assert.equal(plans[0].name, "SubQ Savant Free (300k)");
-  assert.deepEqual(plans[0].limit, { context: 300000, input: 500000, output: 32000 });
+  assert.equal(plans[0].id, "subq-savant-1.4-free-350k");
+  assert.equal(plans[0].name, "SubQ Savant Free (350k)");
+  assert.deepEqual(plans[0].limit, { context: 350000, input: 500000, output: 32000 });
 });
 
 test("applyCappedAliases writes forwarding ID, clean name, capped limit and enabled", () => {
@@ -545,12 +546,12 @@ test("applyCappedAliases writes forwarding ID, clean name, capped limit and enab
     model("opencode-go", "subq-savant-1.4-free", { name: "SubQ Savant 1.4 Free 1017" }),
   ]);
   const plans = applyCappedAliases(editor, CONFIG);
-  assert.deepEqual(plans.map((p) => p.id), ["subq-savant-1.4-free-300k"]);
-  assert.deepEqual(editor.updates, ["opencode-go/subq-savant-1.4-free-300k"]);
-  const alias = editor.getModel("opencode-go", "subq-savant-1.4-free-300k");
+  assert.deepEqual(plans.map((p) => p.id), ["subq-savant-1.4-free-350k"]);
+  assert.deepEqual(editor.updates, ["opencode-go/subq-savant-1.4-free-350k"]);
+  const alias = editor.getModel("opencode-go", "subq-savant-1.4-free-350k");
   assert.equal(alias.modelID, "subq-savant-1.4-free");
-  assert.equal(alias.name, "SubQ Savant Free (300k)");
-  assert.deepEqual(alias.limit, { context: 300000, input: 500000, output: 32000 });
+  assert.equal(alias.name, "SubQ Savant Free (350k)");
+  assert.deepEqual(alias.limit, { context: 350000, input: 500000, output: 32000 });
   assert.equal(alias.enabled, true);
   assert.deepEqual(alias.capabilities, { reasoning: true, tools: true });
   assert.deepEqual(alias.cost, [{ input: 1, output: 2 }]);
@@ -565,4 +566,23 @@ test("applyCappedAliases is idempotent on replay", () => {
   assert.equal(editor.updates.length, 1);
   assert.deepEqual(applyCappedAliases(editor, CONFIG), []);
   assert.equal(editor.updates.length, 1);
+});
+
+test("disabled or lower-than-configured same-suffix aliases do not suppress a valid cap", () => {
+  for (const extra of [{ enabled: false }, { limit: { context: 200000 } }]) {
+    const models = [
+      model("opencode-go", "hy4-flash"),
+      model("opencode-go", "hy-flash-350k", {
+        modelID: "hy4-flash", limit: { context: 350000 }, ...extra,
+      }),
+    ];
+    assert.deepEqual(planCappedAliases(models, CONFIG).map((p) => p.id), ["hy4-flash-350k"]);
+  }
+});
+
+test("non-integer and unsafe native context metadata is not used to invent an alias", () => {
+  const models = [350001.5, Infinity, Number.MAX_SAFE_INTEGER + 1].map(
+    (context, i) => model("opencode", "invalid-" + i, { limit: { context } })
+  );
+  assert.deepEqual(planCappedAliases(models, CONFIG), []);
 });

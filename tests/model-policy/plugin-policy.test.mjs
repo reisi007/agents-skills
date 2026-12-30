@@ -8,14 +8,13 @@ import {
   applyPolicy,
   capFor,
   isSelectable,
-} from "../../.agents/plugins/model-allowlist/policy.mjs";
+} from "../../.agents/plugins/model-policy/policy.mjs";
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const PLUGIN_DIR = join(ROOT, ".agents", "plugins", "model-allowlist");
+const PLUGIN_DIR = join(ROOT, ".agents", "plugins", "model-policy");
 const CODE = readFileSync(join(PLUGIN_DIR, "index.ts"), "utf8");
-const CONFIG = JSON.parse(
-  readFileSync(join(PLUGIN_DIR, "config.json"), "utf8"),
-);
+const { policies, familyAliases } = JSON.parse(readFileSync(join(PLUGIN_DIR, "config.json"), "utf8"));
+const CONFIG = { policies, familyAliases };
 
 // Editor double: the transform only sees list/update, so recording their
 // calls gives a real behavioural trace. remove() would be recorded too.
@@ -63,9 +62,9 @@ const MODELS = [
   { providerID: "openai", id: "gpt-6.3-astra", limit: { context: 1000000, input: 500000 } },
   { providerID: "openai", id: "future-openai", limit: { context: 1000000 } },
   { providerID: "opencode-go", id: "hy4-flash", limit: { context: 1048576 } },
-  { providerID: "opencode-go", id: "hy-flash-300k", limit: { context: 300000 } },
+  { providerID: "opencode-go", id: "hy-flash-350k", limit: { context: 350000 } },
   { providerID: "opencode-go", id: "deepseek-v4.1-flash", limit: { context: 1000000, input: 384000 } },
-  { providerID: "opencode-go", id: "deepseek-v4.1-flash-300k", limit: { context: 300000, input: 384000 } },
+  { providerID: "opencode-go", id: "deepseek-v4.1-flash-350k", limit: { context: 350000, input: 384000 } },
   { providerID: "opencode-go", id: "some-future", limit: { context: 1000000 } },
   { providerID: "synthetic", id: "allowed", limit: { context: 500000 } },
   { providerID: "synthetic", id: "spam", limit: { context: 500000 } },
@@ -343,9 +342,9 @@ test("whitelisted aliases are re-enabled after a transform replay hides their te
 });
 
 test("plugin keeps its id, loads config.json at runtime and wires applyPolicy", () => {
-  assert.ok(CODE.includes('id: "model-allowlist"'));
+  assert.ok(CODE.includes('id: "model-policy"'));
   assert.ok(
-    CODE.includes('readFileSync(new URL("./config.json", import.meta.url), "utf8")'),
+    CODE.includes("loadModelConfig()"),
   );
-  assert.ok(CODE.includes("applyPolicy(editor, config)"));
+  assert.ok(CODE.includes("applyPolicy(editor, config, ownedAliases)"));
 });

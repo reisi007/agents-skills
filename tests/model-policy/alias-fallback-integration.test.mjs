@@ -1,9 +1,11 @@
-import { test } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readBundledConfig, resolveModelConfig } from "../../.agents/plugins/model-policy/policy.mjs";
 
 registerHooks({
   resolve(specifier, context, nextResolve) {
@@ -22,13 +24,36 @@ registerHooks({
   },
 });
 
-const INDEX = "../../.agents/plugins/model-allowlist/index.ts";
+const INDEX = "../../.agents/plugins/model-policy/index.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CONFIG = JSON.parse(
-  readFileSync(join(ROOT, ".agents", "plugins", "model-allowlist", "config.json"), "utf8"),
-);
 
-const pluginModule = async () => await import(INDEX);
+// Never let a developer's real external config change test expectations.
+let tempHome, savedExplicit, savedXdg;
+before(() => {
+  tempHome = mkdtempSync(join(tmpdir(), "model-policy-test-"));
+  savedExplicit = process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  savedXdg = process.env.XDG_CONFIG_HOME;
+  delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  process.env.XDG_CONFIG_HOME = tempHome;
+});
+after(() => {
+  if (savedExplicit === undefined) delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  else process.env.OPENCODE_MODEL_POLICY_CONFIG = savedExplicit;
+  if (savedXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+  else process.env.XDG_CONFIG_HOME = savedXdg;
+  rmSync(tempHome, { recursive: true, force: true });
+});
+const { policies, familyAliases } = resolveModelConfig(readBundledConfig());
+const CONFIG = { policies, familyAliases };
+
+const pluginModule = async () => {
+  const mod = await import(INDEX);
+  return { ...mod, applyFamilyAliases(editor, config, targets, report) {
+    const written = mod.applyFamilyAliases(editor, config, targets, report);
+    mod.applyFamilyVisibility(editor, config, targets, written);
+    return written;
+  }};
+};
 
 const model = (providerID, id, family, extra = {}) => ({
   id,
@@ -84,8 +109,8 @@ test("alias fallback: a missing last-known target writes no alias", async () => 
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash"),
   ]);
-  applyFamilyAliases(editor, CONFIG, { "hy-flash-300k": "opencode-go/hy9-flash" }, silent);
-  assert.equal(editor.getModel("opencode-go", "hy-flash-300k"), undefined);
+  applyFamilyAliases(editor, CONFIG, { "hy-flash-350k": "opencode-go/hy9-flash" }, silent);
+  assert.equal(editor.getModel("opencode-go", "hy-flash-350k"), undefined);
   assert.deepEqual(editor.updates, []);
 });
 
@@ -94,8 +119,8 @@ test("alias fallback: a disabled last-known target still forwards its alias", as
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash", { enabled: false }),
   ]);
-  applyFamilyAliases(editor, CONFIG, { "hy-flash-300k": "opencode-go/hy4-flash" }, silent);
-  const alias = editor.getModel("opencode-go", "hy-flash-300k");
+  applyFamilyAliases(editor, CONFIG, { "hy-flash-350k": "opencode-go/hy4-flash" }, silent);
+  const alias = editor.getModel("opencode-go", "hy-flash-350k");
   assert.equal(alias?.modelID, "hy4-flash");
   assert.equal(alias?.enabled, true);
 });
@@ -105,8 +130,8 @@ test("alias fallback: a deprecated last-known target still forwards its alias", 
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash", { status: "deprecated" }),
   ]);
-  applyFamilyAliases(editor, CONFIG, { "hy-flash-300k": "opencode-go/hy4-flash" }, silent);
-  const alias = editor.getModel("opencode-go", "hy-flash-300k");
+  applyFamilyAliases(editor, CONFIG, { "hy-flash-350k": "opencode-go/hy4-flash" }, silent);
+  const alias = editor.getModel("opencode-go", "hy-flash-350k");
   assert.equal(alias?.modelID, "hy4-flash");
 });
 
@@ -127,7 +152,7 @@ test("alias fallback: lazy provider transform applies aliases after setup", asyn
     await plugin.setup(ctx);
     assert.equal(typeof providerTransform, "function", "setup waits for the provider transform");
     await providerTransform(editor);
-    assert.equal(editor.getModel("opencode-go", "hy-flash-300k")?.modelID, "hy4-flash");
+    assert.equal(editor.getModel("opencode-go", "hy-flash-350k")?.modelID, "hy4-flash");
   } finally {
     delete globalThis.fetch;
   }
