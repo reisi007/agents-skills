@@ -1,4 +1,5 @@
 import { Plugin } from "@opencode/plugin"
+import { createAccessRuntime } from "./access.mjs"
 import {
   applyPolicy,
   applyCappedAliases, applyLabelRenames, aliasPermitted, capMarker,
@@ -23,7 +24,8 @@ type FamilyRule = {
 }
 type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl?: string; rulesUrl?: string }
 type Config = {
-  modules?: { allowlist: boolean; aliases: boolean }
+  modules?: { allowlist: boolean; aliases: boolean; access?: boolean }
+  accessRules?: unknown[]
   contextCap?: number
   providerIDs?: string[]
   aliasSuffix?: string
@@ -298,13 +300,19 @@ export default Plugin.define({
       config = loadModelConfig()
     } catch (error) {
       // Invalid external settings must not grant an uncapped OpenAI fallback.
-      reportDiagnostic("configuration rejected; fixed allowlist only, no aliases", error)
-      config = resolveModelConfig(readBundledConfig(), { modules: { aliases: false, allowlist: true } })
+      reportDiagnostic("configuration rejected; denying all models, no aliases", error)
+      config = resolveModelConfig(readBundledConfig(), { modules: { aliases: false, allowlist: true, access: true }, accessRules: [{ effect: "deny", pattern: "*" }] })
     }
-    const { allowlist, aliases } = config.modules!
-    if (!allowlist && !aliases) return
+    const { allowlist, aliases, access } = config.modules!
+    if (!allowlist && !aliases && !access) return
+    const accessRuntime = access ? createAccessRuntime(config.accessRules, ctx.location?.project?.id, aliases, ctx.location?.directory) : undefined
     const ownedAliases = new Set<string>()
     if (allowlist) await ctx.model.transform((editor) => applyPolicy(editor, config, ownedAliases))
+    if (accessRuntime) {
+      await ctx.model.transform((editor) => accessRuntime.filter(editor))
+      if (ctx.session?.hook) await accessRuntime.install(ctx)
+      else reportDiagnostic("session hooks unavailable; access filtering is catalog-only")
+    }
 
     const families = createFamilyRuntime(config)
     if (aliases) {
@@ -325,11 +333,13 @@ export default Plugin.define({
     await ctx.provider.transform((editor) => {
       try {
         const provider = editor as ProviderEditor
+        accessRuntime?.capture(provider)
         // Select against the native catalog before the whitelist hides sources
         // (OpenAI's configured 272k aliases forward to those hidden sources).
         if (aliases) {
           const candidates = familyCandidates(provider, config.familyAliases?.families)
-            .filter(c => aliasPermitted(config, c.providerID, c.model.id, c.alias))
+            .filter(c => aliasPermitted(config, c.providerID, c.model.id, c.alias) &&
+              (!accessRuntime || accessRuntime.permits(c.model)))
           familyState.targets = selectFamilyTargets(candidates, config,
             families.freeIDs, familyState.targets, reportDiagnostic, families.knownFreeIDs)
         }

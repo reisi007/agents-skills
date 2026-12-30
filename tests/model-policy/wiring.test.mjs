@@ -221,7 +221,7 @@ test("invalid or absent explicitly requested config does not fall back to larger
       await plugin.setup({ model: { transform: async () => {} }, provider: { transform: async () => { transformCalls++; } } });
       assert.equal(transformCalls, 0, String(invalid));
     }
-    assert.equal(diagnostics.length, 14);
+    assert.equal(diagnostics.filter(x => x.includes("configuration rejected")).length, 14);
   } finally {
     console.error = original;
     delete process.env.OPENCODE_MODEL_POLICY_CONFIG;

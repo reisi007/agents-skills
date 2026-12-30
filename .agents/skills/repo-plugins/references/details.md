@@ -3,7 +3,7 @@
 The [operational README](../../../plugins/model-policy/README.md) is the
 single source for installation, external config, module behavior, migration,
 selection, verification and the complete alias/policy semantics. One
-directory `.agents/plugins/model-policy/` contains four files (index.ts,
+directory `.agents/plugins/model-policy/` contains five files (index.ts, access.mjs,
 policy.mjs, config.json, README.md), and one ID. Native family selection
 precedes allowlist visibility; the alias module owns all generated aliases.
 The final model policy hook creates no alias. This ordering avoids duplicate
@@ -12,8 +12,8 @@ rows and preserves the curated OpenAI aliases while hiding original models.
 Keep the machine/user JSON outside the plugin. Use the absolute environment
 path or optional XDG/home config, with a positive integer token cap.
 Derive suffixes from the cap, and migrate root/agent reference strings
-explicitly after changing the cap. Invalid config leaves the bundled
-allowlist only. See README for the two module switches and full replacement
+explicitly after changing the cap. Invalid config denies all models with no aliases.
+See README for the three module switches, central access rules and full replacement
 semantics of external `policies`; no project config discovery or network
 policy lookup. The one quota-evidence fetch only occurs when aliases run.
 

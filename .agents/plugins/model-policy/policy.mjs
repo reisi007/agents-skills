@@ -1,3 +1,4 @@
+import { resolveAccessRules } from "./access.mjs"
 
 import { readFileSync } from "node:fs"
 import { homedir } from "node:os"
@@ -346,7 +347,7 @@ function validatePolicies(policies) {
 
 export function resolveModelConfig(defaults, overrides = {}) {
   if (!object(overrides) || Object.keys(overrides).some(k =>
-    !["contextCap", "providerIDs", "modules", "policies"].includes(k)))
+    !["contextCap", "providerIDs", "modules", "policies", "accessRules"].includes(k)))
     throw new Error("unknown or invalid model policy setting")
   const context = resolveContextCapConfig(
     { contextCap: defaults.contextCap, providerIDs: defaults.providerIDs },
@@ -354,12 +355,13 @@ export function resolveModelConfig(defaults, overrides = {}) {
   )
   const switches = own(overrides, "modules") ? overrides.modules : {}
   if (!object(switches) || Object.entries(switches).some(([k, v]) =>
-    !["allowlist", "aliases"].includes(k) || typeof v !== "boolean"))
-    throw new Error("modules only accepts boolean allowlist and aliases")
+    !["allowlist", "aliases", "access"].includes(k) || typeof v !== "boolean"))
+    throw new Error("modules only accepts boolean allowlist, aliases and access")
   const modules = { ...defaults.modules, ...switches }
   const policies = own(overrides, "policies") ? overrides.policies : defaults.policies
   validatePolicies(policies)
-  const config = { ...defaults, ...context, modules, policies: modules.allowlist ? policies : {} }
+  const accessRules = resolveAccessRules(own(overrides, "accessRules") ? overrides.accessRules : defaults.accessRules ?? [])
+  const config = { ...defaults, ...context, modules, accessRules, policies: modules.allowlist ? policies : {} }
   return resolveFamilyContextCaps(config, modules.aliases ? context : undefined)
 }
 

@@ -716,8 +716,7 @@ test("single plugin setup shares custom cap without duplicate family variants", 
     assert.ok(aliases.every((m) => m.limit.context === 275000));
     assert.equal(editor.getModel("openai", "luna-272k").limit.context, 272000);
     assert.equal(editor.getModel("openai", "luna-272k").limit.input, 272000);
-    // Malformed external configuration skips shared rules and generic aliases,
-    // but does not shut off the separate OpenAI policy.
+    // Malformed external configuration denies the entire model catalog.
     writeFileSync(path, '{"contextCap":-1}');
     const invalidEditor = fakeProviderEditor([
       model("openai", "gpt-6-luna", "gpt-luna"),
@@ -726,12 +725,14 @@ test("single plugin setup shares custom cap without duplicate family variants", 
     const invalidCtx = { model: { transform: async fn => fn({
       list: () => [...invalidEditor.list()].flatMap(r => [...r.models.values()]),
       update: (p, id, callback) => invalidEditor.models.update(p, id, callback),
+      
     }) }, provider: { transform: async (fn) => fn(invalidEditor) } };
     await plugin.setup(invalidCtx);
     assert.equal(invalidEditor.getModel("opencode-go", "hy-flash-350k"), undefined);
     assert.equal(invalidEditor.getModel("opencode-go", "hy4-flash-350k"), undefined);
     assert.equal(invalidEditor.getModel("openai", "luna-272k"), undefined);
     assert.equal(invalidEditor.getModel("openai", "gpt-6-luna").enabled, false);
+    assert.equal(invalidEditor.getModel("opencode-go", "hy4-flash").enabled, false);
   } finally {
     globalThis.fetch = originalFetch;
     delete process.env.OPENCODE_MODEL_POLICY_CONFIG;

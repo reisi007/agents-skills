@@ -6,7 +6,8 @@
   ],
   "modules": {
     "allowlist": true,
-    "aliases": true
+    "aliases": true,
+    "access": false
   },
   "policies": {
     "openai": {

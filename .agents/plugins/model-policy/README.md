@@ -1,9 +1,9 @@
 # model-policy — model visibility and capped aliases
 
-One locally loaded OpenCode V2 plugin. Two independently configurable
+One locally loaded OpenCode V2 plugin. Three independently configurable
 modules: provider allowlist/downward-only limits, and alias generation
 (family latest aliases plus automatic context-capped aliases and picker
-label normalization). Only one directory and one plugin ID are registered.
+label normalization), and optional ordered access rules. Only one directory and one plugin ID are registered.
 
 ## Installation
 
@@ -16,7 +16,7 @@ label normalization). Only one directory and one plugin ID are registered.
 
 Use the directory, not an individual .ts file; restart with
 `opencode service restart` and verify `opencode plugin list` shows
-`model-policy / local` once. The entire four-file plugin directory can be
+`model-policy / local` once. The entire five-file plugin directory can be
 installed independently of this checkout. No machine copy/symlink is needed
 for the normal repo-based installation. Configuration may live outside a
 read-only plugin directory.
@@ -40,15 +40,16 @@ Every override is optional. Set `OPENCODE_MODEL_POLICY_CONFIG` to an **absolute*
 JSON file path in the OpenCode service environment to override the default
 location. A missing optional default file uses shipped defaults; a missing
 explicit file, invalid JSON, unknown field or invalid value emits a diagnosis
-and runs only the bundled allowlist (no aliases, no silent fallback to a
-larger cap). No project-directory lookup, remote config, or writes. After a
+and denies every catalog model with no aliases (no silent fallback to
+a larger cap or weaker access policy). No project-directory lookup, remote config, or writes. After a
 change, restart the service. `contextCap` is a positive safe integer in
 tokens. Default 350000: IDs get `-350k` and labels ` (350k)`; exact
 non-multiples of 1000 use the token count (e.g. `350001` → `-350001`).
 Suffixes cannot be set independently. `providerIDs` is a list of unique
 nonempty provider IDs; it scopes automatic variants, label normalization and
 the shared-cap Go family rules. An empty list turns those off. The fixed
-OpenAI family aliases do not use this adjustable cap.
+OpenAI family aliases do not use this adjustable cap. The table assumes
+`modules.access` is false (default).
 
 | modules.allowlist | modules.aliases | Result |
 |---|---|---|
@@ -83,6 +84,58 @@ that source. Its per-provider `enabled` (nonempty whitelist, empty blacklist), `
 (disabled always wins) and `limits` (positive integer downward ceilings on
 context/input) are validated. `familyAliases` patterns remain versioned in the
 plugin's config.json. The default OpenAI four rules are unchanged.
+
+## Optional model access rules (Allow / Deny, no Ask)
+
+In the same external JSON, turn on `modules.access` and add ordered rules:
+
+```json
+{
+  "modules": { "access": true },
+  "accessRules": [
+    { "effect": "deny", "pattern": "*contributor*" },
+    { "effect": "allow", "pattern": "*contributor*", "projectID": "your-exact-project-id" }
+  ]
+}
+```
+
+The example denies Contributor models globally, except in one centrally
+authorized project. Find the exact OpenCode project ID in the server's
+`GET /api/location` project metadata; do not use a directory nickname.
+Rules are evaluated in array order; the last match wins, default allow.
+Use a first rule `{"effect":"deny","pattern":"*"}` for a deny-by-default
+policy. Glob `*` matches zero or more characters, `?` one character;
+other punctuation is literal. Matching is case-insensitive, against the
+whole candidate's ID, native modelID, original/current display name and
+each prefixed with its provider ID plus slash (e.g. `opencode-go/*`).
+Project IDs are exact, case-sensitive. Rules with projectID apply only
+to that project. No project configuration can override the central file.
+
+For aliases, each linked native target must also be allowed; allowing only
+an alias ID cannot bypass a native deny. Missing or cyclic targets are
+denied. Rules never re-enable a model hidden by the existing allowlist or
+family policy. The final model transform disables denied rows (using
+`enabled=false`, since removal can be followed by OpenCode overlays).
+The picker reflects that result unless a later overlay re-enables it.
+
+For OpenCode V2 session requests, the experimental model-resolution hook
+checks the selected model, the model-request hook checks the resolved
+model (including a later router's selection), and the native HTTP hook
+returns a synthetic 403 if denied. The runtime verifies the actual
+session project/location and model registry; inability to verify the
+session, a location mismatch, or unknown model is denied. No real model
+is substituted. In v2.7.0 the first two hooks' thrown errors abort the
+session call; this rejection contract is experimental and may change.
+The HTTP response veto is a defense for session HTTP, not WebSocket
+traffic; the earlier model-request hook must succeed to cover a WS call.
+All four session request kinds (primary, title, compaction, generate)
+use the same check. No security boundary is claimed: other privileged
+plugins, late raw HTTP/body/frame rewrites, non-session experimental
+generation, direct provider calls, and OpenCode-version changes are not
+covered authoritatively by this plugin. Use a core model authorization
+policy when available. This is local cost/selection governance, not
+multi-user sandboxing. Keep access off until the exact installed OpenCode
+version and plugin order have been verified with a local fake provider.
 
 ## Deterministic order (not user-reorderable)
 
