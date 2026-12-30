@@ -869,6 +869,24 @@ test("coverage only counts aliases allowed by final policy and labels reflect ad
     assert.equal(direct.name, "Base (200k)");
     assert.equal(editor.getModel("opencode-go", "externally-created-350k").enabled, false);
     assert.equal(editor.getModel("opencode-go", "base").enabled, false);
+
+    const second = fakeProviderEditor([
+      model("opencode-go", "base", "other", { name: "Base" }),
+      model("opencode-go", "existing-350k", "other", { modelID: "base", limit: { context: 350000 } }),
+    ]);
+    writeFileSync(path, JSON.stringify({ policies: { "opencode-go": {
+      enabled: ["base-350k", "existing-350k"], disabled: [], limits: { "existing-350k": { context: 200000 } },
+    } } }));
+    await plugin.setup({
+      model: { transform: async fn => { modelHook = fn; } },
+      provider: { transform: async fn => { providerHook = fn; } },
+    });
+    providerHook(second);
+    modelHook({ list: () => second.list().flatMap(r => [...r.models.values()]),
+      update: (p, id, callback) => second.models.update(p, id, callback) });
+    assert.equal(second.getModel("opencode-go", "base-350k").limit.context, 350000);
+    assert.equal(second.getModel("opencode-go", "existing-350k").limit.context, 200000);
+    assert.equal(second.getModel("opencode-go", "base-350k").enabled, true);
   } finally {
     globalThis.fetch = originalFetch;
     delete process.env.OPENCODE_MODEL_POLICY_CONFIG;

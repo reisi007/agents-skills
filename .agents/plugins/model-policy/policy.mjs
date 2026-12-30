@@ -127,20 +127,17 @@ export function planCappedAliases(models, config) {
   const coveredModels = new Map()
   for (const [providerID, providerModels] of modelsByProvider) {
     existingIDs.set(providerID, new Set(providerModels.map((m) => m.id)))
-    coveredModels.set(
-      providerID,
-      new Set(
-        providerModels
-          .filter(
-            (m) =>
-              m.id !== m.modelID && m.enabled !== false &&
-              suffix !== "" && typeof m.id === "string" && m.id.endsWith(suffix) &&
-              typeof m.limit?.context === "number" && m.limit.context === cap &&
-              aliasPermitted(config, providerID, m.modelID, m.id),
-          )
-          .map((m) => m.modelID),
-      ),
-    )
+    const coverage = new Map()
+    for (const m of providerModels) {
+      if (m.id === m.modelID || m.enabled === false || !suffix ||
+          typeof m.id !== "string" || !m.id.endsWith(suffix) ||
+          !Number.isSafeInteger(m.limit?.context) || m.limit.context <= 0 ||
+          !aliasPermitted(config, providerID, m.modelID, m.id)) continue
+      const effective = effectiveContext(config, providerID, m.id, m.limit.context)
+      if (!coverage.has(m.modelID)) coverage.set(m.modelID, new Set())
+      coverage.get(m.modelID).add(effective)
+    }
+    coveredModels.set(providerID, coverage)
   }
   const nameFor = (m) =>
     `${sanitizeName(m.name ?? m.modelID ?? m.id, m.id ?? m.modelID)}${nameSuffix}`
@@ -157,7 +154,8 @@ export function planCappedAliases(models, config) {
     if (!aliasPermitted(config, base.providerID, base.id, aliasID)) continue
 
     const name = nameFor(base)
-    if (coveredModels.get(base.providerID).has(base.id)) continue
+    const effective = effectiveContext(config, base.providerID, aliasID, cap)
+    if (coveredModels.get(base.providerID).get(base.id)?.has(effective)) continue
 
     plans.push({
       providerID: base.providerID,
@@ -371,4 +369,11 @@ export function aliasPermitted(config, providerID, sourceID, aliasID) {
   const policy = policies[providerID]
   const denied = new Set(policy.disabled)
   return !denied.has(sourceID) && isSelectable(aliasID, new Set(policy.enabled), denied)
+}
+
+function effectiveContext(config, providerID, id, context) {
+  const policies = config.policies ?? {}
+  if (!Object.hasOwn(policies, providerID)) return context
+  const limit = capFor(id, policies[providerID].limits)?.context
+  return Number.isSafeInteger(limit) && limit > 0 ? Math.min(context, limit) : context
 }

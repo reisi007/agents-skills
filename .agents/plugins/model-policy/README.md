@@ -146,7 +146,8 @@ For each enabled catalog original of configured providers with valid native
 `limit.context > contextCap`, generate one alias with the exact forwarding
 ID, copied metadata and lower context only. Free models included. Skip
 generated IDs already occupied in that provider and coverage by an enabled
-same-suffix, same-context alias forwarding to that target. Coverage is per
+same-suffix alias with the same effective context after per-ID policy
+ceilings forwarding to that target. Coverage is per
 provider and target ID; a differently capped, policy-disallowed or disabled alias doesn't
 suppress a valid new alias. Aliases themselves are never recapped. Replay
 is idempotent on a stable catalog.

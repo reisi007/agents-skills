@@ -586,3 +586,18 @@ test("non-integer and unsafe native context metadata is not used to invent an al
   );
   assert.deepEqual(planCappedAliases(models, CONFIG), []);
 });
+
+test("coverage compares final per-ID effective caps, not pre-policy ceilings", () => {
+  const catalog = [
+    model("opencode-go", "base"),
+    model("opencode-go", "existing-350k", {
+      modelID: "base", limit: { context: 350000 },
+    }),
+  ];
+  const policy = { enabled: ["base-350k", "existing-350k"], disabled: [],
+    limits: { "existing-350k": { context: 200000 } } };
+  const config = { ...CONFIG, policies: { "opencode-go": policy } };
+  assert.deepEqual(planCappedAliases(catalog, config).map(p => p.id), ["base-350k"]);
+  policy.limits["base-350k"] = { context: 200000 };
+  assert.deepEqual(planCappedAliases(catalog, config), [], "same effective permitted cap is coverage");
+});
