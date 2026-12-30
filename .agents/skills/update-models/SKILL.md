@@ -148,7 +148,7 @@ per-call qualified reference.
 the transcript drift. Cap it with an **alias** — `providers.<provider>.models.<id>-<cap>k`,
 same catalog `modelID`, only `limit.context` lower (recipe, inherited fields and the
 measured evidence: `references/context-caps.md`); plugin-owned aliases such as
-`opencode-go/hy-flash-300k` are the exception — global config may reference them
+`opencode-go/hy-flash-350k` (default suffix; externally configurable) are the exception — global config may reference them
 as `model` strings but must not define them under `providers.*.models`. Only for the models the config
 actually selects; main agents (`plan`, `build`) take the larger cap, subagents the
 smaller one, a single cap for all agents is allowed when the user asks for one
@@ -159,7 +159,7 @@ Downward only; a context cap is an alias, not a model variant.
 `disabled: true` denylist lets new catalog models back in. A fail-closed picker
 needs a local plugin (`ctx.model.transform` + `editor.update(..., draft.enabled =
 false)`, never `editor.remove()` — issue #63100). The per-provider policy
-mechanism lives in `.agents/plugins/model-allowlist/config.json` under
+mechanism lives in `.agents/plugins/model-policy/config.json` under
 `policies`: one independent policy per `providerID`; providers without a policy
 are untouched. Only `openai` is configured, with the four stable aliases
 (forwarding via `modelID` to the real OpenAI models), their 272k caps, and all
@@ -167,7 +167,7 @@ other/future OpenAI models disabled.
 `opencode-go` is intentionally not configured and stays as provided (restrict
 it in the web interface instead). Roles are untouched. Template, config
 snippet, white/blacklist recipe, verification and a prompt for new devices live
-in `references/provider-allowlist.md` (`.agents/plugins/model-allowlist/`,
+in `references/provider-allowlist.md` (`.agents/plugins/model-policy/`,
 including its installation README; loaded directly via the global `plugins`
 array so repo updates take effect). Re-verify after every OpenCode upgrade.
 

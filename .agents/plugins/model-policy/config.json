@@ -1,13 +1,40 @@
 {
+  "contextCap": 350000,
+  "providerIDs": [
+    "opencode-go",
+    "opencode"
+  ],
+  "modules": {
+    "allowlist": true,
+    "aliases": true,
+    "access": false
+  },
   "policies": {
     "openai": {
-      "enabled": ["luna-272k", "terra-272k", "sol-272k", "astra-272k"],
+      "enabled": [
+        "luna-272k",
+        "terra-272k",
+        "sol-272k",
+        "astra-272k"
+      ],
       "disabled": [],
       "limits": {
-        "luna-272k": { "context": 272000, "input": 272000 },
-        "terra-272k": { "context": 272000, "input": 272000 },
-        "sol-272k": { "context": 272000, "input": 272000 },
-        "astra-272k": { "context": 272000, "input": 272000 }
+        "luna-272k": {
+          "context": 272000,
+          "input": 272000
+        },
+        "terra-272k": {
+          "context": 272000,
+          "input": 272000
+        },
+        "sol-272k": {
+          "context": 272000,
+          "input": 272000
+        },
+        "astra-272k": {
+          "context": 272000,
+          "input": 272000
+        }
       }
     }
   },
@@ -18,43 +45,55 @@
         "alias": "luna-272k",
         "name": "Luna (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-luna(?:-(?!healthcare(?:-|$)).*)?$",
-        "limit": { "context": 272000, "input": 272000 }
+        "limit": {
+          "context": 272000,
+          "input": 272000
+        }
       },
       "openai/gpt-terra": {
         "alias": "terra-272k",
         "name": "Terra (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-terra(?:-(?!healthcare(?:-|$)).*)?$",
-        "limit": { "context": 272000, "input": 272000 }
+        "limit": {
+          "context": 272000,
+          "input": 272000
+        }
       },
       "openai/gpt-sol": {
         "alias": "sol-272k",
         "name": "Sol (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-sol(?:-(?!healthcare(?:-|$)).*)?$",
-        "limit": { "context": 272000, "input": 272000 }
+        "limit": {
+          "context": 272000,
+          "input": 272000
+        }
       },
       "openai/gpt-astra": {
         "alias": "astra-272k",
         "name": "Astra (272k)",
         "versionPattern": "^gpt-(?<version>\\d+(?:\\.\\d+)?)-astra(?:-(?!healthcare(?:-|$)).*)?$",
-        "limit": { "context": 272000, "input": 272000 }
+        "limit": {
+          "context": 272000,
+          "input": 272000
+        }
       },
       "opencode-go/deepseek-flash": {
-        "alias": "deepseek-flash-300k",
-        "name": "DeepSeek Flash (300k)",
+        "alias": "deepseek-flash",
+        "name": "DeepSeek Flash",
         "versionPattern": "^deepseek-v(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
-        "limit": { "context": 300000 }
+        "sharedContextCap": true
       },
       "opencode-go/hy-flash": {
-        "alias": "hy-flash-300k",
-        "name": "Hy Flash (300k)",
+        "alias": "hy-flash",
+        "name": "Hy Flash",
         "versionPattern": "^hy(?<version>\\d+(?:\\.\\d+)?)-flash(?:-.*)?$",
-        "limit": { "context": 300000 }
+        "sharedContextCap": true
       },
       "opencode-go/muse-ember": {
-        "alias": "muse-ember-300k",
-        "name": "Muse Ember (300k)",
+        "alias": "muse-ember",
+        "name": "Muse Ember",
         "versionPattern": "^muse-ember-(?<version>\\d+(?:\\.\\d+)?)$",
-        "limit": { "context": 300000 }
+        "sharedContextCap": true
       }
     }
   }

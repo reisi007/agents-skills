@@ -17,9 +17,8 @@ agents-skills/
 │   ├── build-verify.md       ← push flow: pull, implement, commit, review the range, push
 │   └── working-rules.md      ← standing rules: no own slash commands; GitHub Issues are the tracker
 ├── .agents/commands/        ← versioned slash-command templates the agent copies into `~/.config/opencode/commands/`
-├── .agents/plugins/         ← OpenCode plugins loaded straight from the repo via the global `plugins` array
-│   ├── model-allowlist/     ← per-provider model policies (OpenAI whitelist + 272k caps) and family latest aliases; README
-│   └── model-300k/          ← automatic 300000-context capped aliases and picker label normalization; README
+├── .agents/plugins/         ← OpenCode plugin loaded straight from the repo via the global `plugins` array
+│   └── model-policy/        ← configurable visibility + family/capped aliases (350000 default), external settings; README
 ├── scripts/                 ← skill and plugin budget counters
 ├── tests/                   ← per-skill and plugin tests
 ├── .agents/skills/          ← Agent Skills spec structure (portable for OpenCode, Claude Code, …)

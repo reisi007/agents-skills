@@ -1,6 +1,0 @@
-{
-  "providerIDs": ["opencode-go", "opencode"],
-  "contextCap": 300000,
-  "aliasSuffix": "-300k",
-  "nameSuffix": " (300k)"
-}

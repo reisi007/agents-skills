@@ -1,14 +1,16 @@
-import { test } from "node:test";
+import { test, before, after } from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, mkdtempSync, rmSync, mkdirSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { registerHooks } from "node:module";
 import { dirname, join } from "node:path";
 import { fileURLToPath } from "node:url";
+import { readBundledConfig, resolveModelConfig } from "../../.agents/plugins/model-policy/policy.mjs";
 
 import {
   compareVersions,
   versionTuple,
-} from "../../.agents/plugins/model-allowlist/policy.mjs";
+} from "../../.agents/plugins/model-policy/policy.mjs";
 
 // index.ts owns the alias manager (the ratchet caps plugin files at 400
 // lines). Stub its only OpenCode import before importing it dynamically.
@@ -29,18 +31,41 @@ registerHooks({
   },
 });
 
-const INDEX = "../../.agents/plugins/model-allowlist/index.ts";
+const INDEX = "../../.agents/plugins/model-policy/index.ts";
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), "..", "..");
-const CONFIG = JSON.parse(
-  readFileSync(join(ROOT, ".agents", "plugins", "model-allowlist", "config.json"), "utf8"),
-);
+
+// Never let a developer's real external config change test expectations.
+let tempHome, savedExplicit, savedXdg;
+before(() => {
+  tempHome = mkdtempSync(join(tmpdir(), "model-policy-test-"));
+  savedExplicit = process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  savedXdg = process.env.XDG_CONFIG_HOME;
+  delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  process.env.XDG_CONFIG_HOME = tempHome;
+});
+after(() => {
+  if (savedExplicit === undefined) delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+  else process.env.OPENCODE_MODEL_POLICY_CONFIG = savedExplicit;
+  if (savedXdg === undefined) delete process.env.XDG_CONFIG_HOME;
+  else process.env.XDG_CONFIG_HOME = savedXdg;
+  rmSync(tempHome, { recursive: true, force: true });
+});
+const { policies, familyAliases } = resolveModelConfig(readBundledConfig());
+const CONFIG = { policies, familyAliases };
 const SHIPPED = CONFIG.familyAliases.families;
-// The shipped hy rule is enabled (plugin-owned `hy-flash-300k`, the fixed
-// Hy 300k default); a synthetic disabled copy exercises the inert path below.
+// The shipped hy rule is enabled (plugin-owned `hy-flash-350k`, the fixed
+// Hy 350k default); a synthetic disabled copy exercises the inert path below.
 const FAMILIES = structuredClone(SHIPPED);
 // Functional tests use a config with the hy rule enabled.
 const TEST_CONFIG = structuredClone(CONFIG);
-const pluginModule = async () => await import(INDEX);
+const pluginModule = async () => {
+  const mod = await import(INDEX);
+  return { ...mod, applyFamilyAliases(editor, config, targets, report) {
+    const written = mod.applyFamilyAliases(editor, config, targets, report);
+    mod.applyFamilyVisibility(editor, config, targets, written);
+    return written;
+  }};
+};
 
 const model = (providerID, id, family, extra = {}) => ({
   id,
@@ -119,9 +144,9 @@ test("config.json owns seven provider/family rules; arrays are the shipped ones"
       "terra-272k",
       "sol-272k",
       "astra-272k",
-      "deepseek-flash-300k",
-      "hy-flash-300k",
-      "muse-ember-300k",
+      "deepseek-flash-350k",
+      "hy-flash-350k",
+      "muse-ember-350k",
     ],
   );
   assert.deepEqual(FAMILIES["openai/gpt-luna"].limit, { context: 272000, input: 272000 });
@@ -131,27 +156,27 @@ test("config.json owns seven provider/family rules; arrays are the shipped ones"
   assert.equal(FAMILIES["openai/gpt-luna"].settings, undefined, "no settings overlay on any OpenAI rule");
   assert.equal(FAMILIES["openai/gpt-sol"].settings?.reasoningEffort, undefined);
   assert.equal(FAMILIES["openai/gpt-astra"].settings?.reasoningEffort, undefined);
-  assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 300000, "capped by the device config");
-  assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit.context, 300000, "capped by the device config");
-  assert.equal(SHIPPED["opencode-go/hy-flash"].disabled, undefined, "hy-flash-300k is plugin-owned and enabled");
+  assert.equal(FAMILIES["opencode-go/hy-flash"].limit.context, 350000, "capped by the device config");
+  assert.equal(FAMILIES["opencode-go/deepseek-flash"].limit.context, 350000, "capped by the device config");
+  assert.equal(SHIPPED["opencode-go/hy-flash"].disabled, undefined, "hy-flash-350k is plugin-owned and enabled");
   // Same-family IDs are not hardcoded: each rule is a config pattern.
   for (const rule of Object.values(FAMILIES))
     assert.match(rule.versionPattern, /\(\?<version>/);
 });
 
-test("shipped config enables hy-flash-300k as the plugin-owned Hy 300k default", async () => {
+test("shipped config enables hy-flash-350k as the plugin-owned Hy 350k default", async () => {
   const { applyFamilyAliases, familyCandidates, selectFamilyTargets } = await pluginModule();
   const editor = fakeProviderEditor([
     model("opencode-go", "hy4-flash", "hy-flash"),
   ]);
   const targets = selectFamilyTargets(familyCandidates(editor, SHIPPED), CONFIG, new Set());
-  assert.equal(targets["hy-flash-300k"], "opencode-go/hy4-flash");
+  assert.equal(targets["hy-flash-350k"], "opencode-go/hy4-flash");
   applyFamilyAliases(editor, CONFIG, targets, silent);
-  const alias = editor.getModel("opencode-go", "hy-flash-300k");
+  const alias = editor.getModel("opencode-go", "hy-flash-350k");
   assert.equal(alias?.modelID, "hy4-flash");
-  assert.equal(alias?.name, "Hy Flash (300k)");
-  assert.equal(alias?.limit?.context, 300000);
-  assert.deepEqual(editor.updates, ["opencode-go/hy-flash-300k"]);
+  assert.equal(alias?.name, "Hy Flash (350k)");
+  assert.equal(alias?.limit?.context, 350000);
+  assert.deepEqual(editor.updates, ["opencode-go/hy-flash-350k"]);
 });
 
 test("a disabled family rule is fully inert (generic)", async () => {
@@ -166,9 +191,9 @@ test("a disabled family rule is fully inert (generic)", async () => {
     disabledConfig,
     new Set(),
   );
-  assert.equal(targets["hy-flash-300k"], undefined, "disabled rule is inert");
-  applyFamilyAliases(editor, disabledConfig, { "hy-flash-300k": "opencode-go/hy4-flash" }, silent);
-  assert.equal(editor.getModel("opencode-go", "hy-flash-300k"), undefined);
+  assert.equal(targets["hy-flash-350k"], undefined, "disabled rule is inert");
+  applyFamilyAliases(editor, disabledConfig, { "hy-flash-350k": "opencode-go/hy4-flash" }, silent);
+  assert.equal(editor.getModel("opencode-go", "hy-flash-350k"), undefined);
   assert.deepEqual(editor.updates, []);
 });
 
@@ -224,7 +249,7 @@ test("familyCandidates uses the registered provider catalog only", async () => {
     model("openai", "gpt-8-luna", "gpt-luna", { status: "mystery" }),
     model("synthetic", "gpt-9-luna", "gpt-luna"),
     model("opencode-go", "hy4-flash", "hy-flash"),
-    model("opencode-go", "hy-flash-300k", "hy-flash", { modelID: "hy4-flash" }),
+    model("opencode-go", "hy-flash-350k", "hy-flash", { modelID: "hy4-flash" }),
     model("opencode-go", "deepseek-v4.1-flash", "deepseek-flash"),
   ]);
   const messages = [];
@@ -243,7 +268,7 @@ test("familyCandidates uses the registered provider catalog only", async () => {
     "an unknown status is skipped with a diagnostic instead of throwing",
   );
   assert.deepEqual(found.filter((c) => c.providerID === "synthetic"), []);
-  assert.deepEqual(found.filter((c) => c.model.id.endsWith("-300k")), []);
+  assert.deepEqual(found.filter((c) => c.model.id.endsWith("-350k")), []);
   assert.equal(found.length, 6);
   const missing = fakeProviderEditor([]);
   assert.deepEqual(familyCandidates(missing, FAMILIES), []);
@@ -280,8 +305,8 @@ test("selection: highest stable version wins per family; singleton gets an alias
     "terra-272k": "openai/gpt-6.1-terra",
     "sol-272k": "openai/gpt-6.2-sol",
     "astra-272k": "openai/gpt-6.3-astra",
-    "deepseek-flash-300k": "opencode-go/deepseek-v5-flash",
-    "hy-flash-300k": "opencode-go/hy5-flash",
+    "deepseek-flash-350k": "opencode-go/deepseek-v5-flash",
+    "hy-flash-350k": "opencode-go/hy5-flash",
   });
   // One eligible candidate is still a selectable stable latest alias.
   const singleton = selectFamilyTargets(
@@ -289,7 +314,7 @@ test("selection: highest stable version wins per family; singleton gets an alias
     TEST_CONFIG,
     new Set(),
   );
-  assert.equal(singleton["hy-flash-300k"], "opencode-go/hy4-flash");
+  assert.equal(singleton["hy-flash-350k"], "opencode-go/hy4-flash");
   assert.equal(singleton["luna-272k"], undefined, "no invented fallback");
 });
 
@@ -333,17 +358,17 @@ test("free tie-break is same provider/family and requires positive unlimited evi
   const free = model("opencode-go", "hy5-flash-free", "hy-flash");
   const editor = fakeProviderEditor([paid, free]);
   const candidates = familyCandidates(editor, FAMILIES);
-  const last = { "hy-flash-300k": "opencode-go/hy4-flash" };
+  const last = { "hy-flash-350k": "opencode-go/hy4-flash" };
   // Quota unknown: never select a Free candidate, and say why.
   const messages = [];
   const unknown = selectFamilyTargets(candidates, TEST_CONFIG, new Set(), last, (m) => messages.push(m));
-  assert.equal(unknown["hy-flash-300k"], "opencode-go/hy5-flash");
+  assert.equal(unknown["hy-flash-350k"], "opencode-go/hy5-flash");
   assert.ok(messages.some((m) => /quota not positively verified/.test(m)));
   // Cross-provider "unlimited" evidence cannot promote the Go free route.
   const cross = selectFamilyTargets(
     candidates, TEST_CONFIG, new Set(["opencode/hy5-flash-free"]), last,
   );
-  assert.equal(cross["hy-flash-300k"], "opencode-go/hy5-flash");
+  assert.equal(cross["hy-flash-350k"], "opencode-go/hy5-flash");
   const evidence = freeModelEvidence({ freeModels: [
     { fullId: "opencode-go/hy5-flash-free", id: "hy5-flash-free", quota: "unlimited" },
     { fullId: "opencode/hy4-flash-free", id: "hy4-flash-free", unlimited: true },
@@ -358,7 +383,7 @@ test("free tie-break is same provider/family and requires positive unlimited evi
   ]);
   assert.deepEqual([...evidence.unlimited], ["opencode-go/hy5-flash-free"]);
   const chosen = selectFamilyTargets(candidates, TEST_CONFIG, evidence.unlimited, last);
-  assert.equal(chosen["hy-flash-300k"], "opencode-go/hy5-flash-free");
+  assert.equal(chosen["hy-flash-350k"], "opencode-go/hy5-flash-free");
 
   // A tracked limited Free candidate with no `-free` suffix must not be
   // mistaken for a paid route or outrank the last known stable version.
@@ -367,7 +392,7 @@ test("free tie-break is same provider/family and requires positive unlimited evi
   const limited = selectFamilyTargets(
     mixed, TEST_CONFIG, new Set(), last, silent, evidence.known,
   );
-  assert.equal(limited["hy-flash-300k"], "opencode-go/hy5-flash");
+  assert.equal(limited["hy-flash-350k"], "opencode-go/hy5-flash");
 });
 
 test("applyFamilyAliases copies catalog metadata and applies only rule caps/settings", async () => {
@@ -396,7 +421,7 @@ test("applyFamilyAliases copies catalog metadata and applies only rule caps/sett
   assert.equal(replayed.name, "Luna (272k)");
   assert.equal(replayed.modelID, "gpt-5.6-luna");
   assert.deepEqual(replayed.cost, [{ input: 1, output: 2, cache: { read: 0, write: 0 } }]);
-  assert.deepEqual(replayed.limit, { context: 272000, input: 272000 });
+  assert.deepEqual(replayed.limit, { context: 272000 });
 
   const lowerLimitEditor = fakeProviderEditor([
     model("openai", "gpt-7-luna", "gpt-luna", {
@@ -478,18 +503,18 @@ test("family target advance retargets aliases and hides old latest", async () =>
   ]);
   let targets = selectFamilyTargets(familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set());
   applyFamilyAliases(editor, TEST_CONFIG, targets);
-  assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy4-flash");
+  assert.equal(editor.getModel("opencode-go", "hy-flash-350k").modelID, "hy4-flash");
 
   editor.add(model("opencode-go", "hy5-flash", "hy-flash"));
   editor.add(model("opencode-go", "deepseek-v5-flash", "deepseek-flash"));
   targets = selectFamilyTargets(
     familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set(), targets,
   );
-  assert.equal(targets["hy-flash-300k"], "opencode-go/hy5-flash");
-  assert.equal(targets["deepseek-flash-300k"], "opencode-go/deepseek-v5-flash");
+  assert.equal(targets["hy-flash-350k"], "opencode-go/hy5-flash");
+  assert.equal(targets["deepseek-flash-350k"], "opencode-go/deepseek-v5-flash");
   applyFamilyAliases(editor, TEST_CONFIG, targets);
-  assert.equal(editor.getModel("opencode-go", "hy-flash-300k").modelID, "hy5-flash");
-  assert.equal(editor.getModel("opencode-go", "deepseek-flash-300k").modelID, "deepseek-v5-flash");
+  assert.equal(editor.getModel("opencode-go", "hy-flash-350k").modelID, "hy5-flash");
+  assert.equal(editor.getModel("opencode-go", "deepseek-flash-350k").modelID, "deepseek-v5-flash");
   assert.equal(editor.getModel("opencode-go", "hy4-flash").enabled, false);
   assert.equal(editor.getModel("opencode-go", "deepseek-v4.1-flash").enabled, false);
   assert.equal(editor.getModel("opencode-go", "hy5-flash").enabled, true);
@@ -504,13 +529,13 @@ test("visibility fails open on ambiguous, stale or missing targets", async () =>
     model("opencode-go", "hy5-flash", "hy-flash"),
     model("opencode-go", "hy5-flash-alt", "hy-flash"),
   ]);
-  const last = { "hy-flash-300k": "opencode-go/hy4-flash" };
+  const last = { "hy-flash-350k": "opencode-go/hy4-flash" };
   const messages = [];
   const targets = selectFamilyTargets(
     familyCandidates(ambiguous, FAMILIES, (m) => messages.push(m)),
     TEST_CONFIG, new Set(), last, (m) => messages.push(m),
   );
-  assert.equal(targets["hy-flash-300k"], "opencode-go/hy4-flash", "last target kept");
+  assert.equal(targets["hy-flash-350k"], "opencode-go/hy4-flash", "last target kept");
   assert.ok(messages.some((m) => /ambiguous top version/.test(m)));
   applyFamilyAliases(ambiguous, TEST_CONFIG, targets);
   for (const id of ["hy3-flash", "hy4-flash", "hy5-flash", "hy5-flash-alt"])
@@ -521,10 +546,10 @@ test("visibility fails open on ambiguous, stale or missing targets", async () =>
     model("opencode-go", "hy4-flash", "hy-flash"),
   ]);
   applyFamilyAliases(
-    missing, TEST_CONFIG, { "hy-flash-300k": "opencode-go/hy9-flash" },
+    missing, TEST_CONFIG, { "hy-flash-350k": "opencode-go/hy9-flash" },
     silent,
   );
-  assert.equal(missing.getModel("opencode-go", "hy-flash-300k"), undefined);
+  assert.equal(missing.getModel("opencode-go", "hy-flash-350k"), undefined);
   for (const id of ["hy3-flash", "hy4-flash"])
     assert.notEqual(missing.getModel("opencode-go", id).enabled, false, id);
 });
@@ -546,7 +571,7 @@ test("family runtime keeps last quota evidence on a failed refresh", async () =>
 test("plugin setup fetches quota evidence once, owns aliases and schedules no wake", async () => {
   const { familyCandidates, selectFamilyTargets } = await pluginModule();
   const plugin = (await import(INDEX)).default;
-  assert.equal(plugin.id, "model-allowlist");
+  assert.equal(plugin.id, "model-policy");
   const catalog = [
     model("openai", "gpt-6-luna", "gpt-luna"),
     model("openai", "gpt-6.1-terra", "gpt-terra"),
@@ -557,7 +582,7 @@ test("plugin setup fetches quota evidence once, owns aliases and schedules no wa
   ];
   const editor = fakeProviderEditor(catalog);
   const expected = selectFamilyTargets(familyCandidates(editor, FAMILIES), TEST_CONFIG, new Set());
-  assert.equal(expected["deepseek-flash-300k"], "opencode-go/deepseek-v4.1-flash");
+  assert.equal(expected["deepseek-flash-350k"], "opencode-go/deepseek-v4.1-flash");
 
   const originalFetch = globalThis.fetch;
   const originalSetTimeout = globalThis.setTimeout;
@@ -593,13 +618,13 @@ test("plugin setup fetches quota evidence once, owns aliases and schedules no wa
     assert.equal(typeof modelTransform, "function", "applyPolicy runs on model.transform");
     assert.equal(timers.length, 0, "no periodic wake or timer");
     assert.equal(reloads, 0, "no provider/model reload");
-    assert.deepEqual(editor.updates, [
+    assert.deepEqual(editor.updates.filter(key => /-(272|350)k$/.test(key)), [
       "openai/luna-272k",
       "openai/terra-272k",
       "openai/sol-272k",
       "openai/astra-272k",
-      "opencode-go/deepseek-flash-300k",
-      "opencode-go/hy-flash-300k",
+      "opencode-go/deepseek-flash-350k",
+      "opencode-go/hy-flash-350k",
     ]);
     // Assert forwarding only for aliases setup owns (all shipped rules are
     // enabled; a disabled rule would be skipped by selector and writer).
@@ -613,13 +638,13 @@ test("plugin setup fetches quota evidence once, owns aliases and schedules no wa
       const providerID = target.split("/")[0];
       assert.equal(editor.getModel(providerID, alias).modelID, target.split("/")[1]);
     }
-    assert.equal(expected["hy-flash-300k"], "opencode-go/hy4-flash");
+    assert.equal(expected["hy-flash-350k"], "opencode-go/hy4-flash");
     assert.equal(
-      editor.getModel("opencode-go", "hy-flash-300k")?.modelID,
+      editor.getModel("opencode-go", "hy-flash-350k")?.modelID,
       "hy4-flash",
-      "setup writes the plugin-owned hy-flash-300k alias forwarding to hy4-flash",
+      "setup writes the plugin-owned hy-flash-350k alias forwarding to hy4-flash",
     );
-    assert.equal(editor.getModel("opencode-go", "hy-flash-300k")?.limit?.context, 300000);
+    assert.equal(editor.getModel("opencode-go", "hy-flash-350k")?.limit?.context, 350000);
     assert.equal(editor.getModel("openai", "luna-272k").limit.input, 272000);
     assert.equal(editor.getModel("openai", "sol-272k").limit.input, 272000);
     assert.equal(editor.getModel("openai", "astra-272k").limit.context, 272000);
@@ -648,5 +673,224 @@ test("plugin setup survives a failed quota fetch without throwing", async () => 
     assert.equal(requests, 1);
   } finally {
     globalThis.fetch = originalFetch;
+  }
+});
+
+test("shared family context is downward-only, accurately labelled, and never invented", async () => {
+  const { applyFamilyAliases } = await pluginModule();
+  for (const [limit, expected] of [
+    [{ context: 200000, input: 180000, output: 10000 }, 200000],
+    [{ context: 1000000, input: 500000 }, 350000],
+    [{}, undefined], [{ context: NaN }, undefined], [{ context: Infinity }, undefined],
+    [{ context: 0 }, undefined], [{ context: -1 }, undefined], [{ context: "500000" }, undefined],
+  ]) {
+    const editor = fakeProviderEditor([model("opencode-go", "hy4-flash", "hy-flash", { limit })]);
+    applyFamilyAliases(editor, TEST_CONFIG, { "hy-flash-350k": "opencode-go/hy4-flash" }, silent);
+    const alias = editor.getModel("opencode-go", "hy-flash-350k");
+    if (expected === undefined) assert.equal(alias, undefined);
+    else {
+      assert.equal(alias.limit.context, expected);
+      assert.equal(alias.limit.input, limit.input);
+      assert.equal(alias.name, expected === 200000 ? "Hy Flash (200k)" : "Hy Flash (350k)");
+    }
+  }
+});
+
+test("single plugin setup shares custom cap without duplicate family variants", async () => {
+  const path = join(tempHome, "shared.json");
+  writeFileSync(path, '{"contextCap":275000}');
+  process.env.OPENCODE_MODEL_POLICY_CONFIG = path;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ freeModels: [] }) });
+  try {
+    const plugin = (await import(INDEX)).default;
+    const editor = fakeProviderEditor([
+      model("openai", "gpt-6-luna", "gpt-luna"),
+      model("opencode-go", "hy4-flash", "hy-flash"),
+      model("opencode-go", "another-model", "other"),
+    ]);
+    const ctx = { model: { transform: async () => {} }, provider: { transform: async (fn) => fn(editor) } };
+    await plugin.setup(ctx);
+    const aliases = [...editor.get("opencode-go").models.values()].filter((m) => m.id !== m.modelID);
+    assert.deepEqual(aliases.map((m) => m.id).sort(), ["another-model-275k", "hy-flash-275k"]);
+    assert.ok(aliases.every((m) => m.limit.context === 275000));
+    assert.equal(editor.getModel("openai", "luna-272k").limit.context, 272000);
+    assert.equal(editor.getModel("openai", "luna-272k").limit.input, 272000);
+    // Malformed external configuration denies the entire model catalog.
+    writeFileSync(path, '{"contextCap":-1}');
+    const invalidEditor = fakeProviderEditor([
+      model("openai", "gpt-6-luna", "gpt-luna"),
+      model("opencode-go", "hy4-flash", "hy-flash"),
+    ]);
+    const invalidCtx = { model: { transform: async fn => fn({
+      list: () => [...invalidEditor.list()].flatMap(r => [...r.models.values()]),
+      update: (p, id, callback) => invalidEditor.models.update(p, id, callback),
+      
+    }) }, provider: { transform: async (fn) => fn(invalidEditor) } };
+    await plugin.setup(invalidCtx);
+    assert.equal(invalidEditor.getModel("opencode-go", "hy-flash-350k"), undefined);
+    assert.equal(invalidEditor.getModel("opencode-go", "hy4-flash-350k"), undefined);
+    assert.equal(invalidEditor.getModel("openai", "luna-272k"), undefined);
+    assert.equal(invalidEditor.getModel("openai", "gpt-6-luna").enabled, false);
+    assert.equal(invalidEditor.getModel("opencode-go", "hy4-flash").enabled, false);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+    rmSync(path);
+  }
+});
+
+test("single pipeline module switches and provider filter preserve policy boundaries", async () => {
+  const plugin = (await import(INDEX)).default;
+  const path = join(tempHome, "switches.json");
+  process.env.OPENCODE_MODEL_POLICY_CONFIG = path;
+  const originalFetch = globalThis.fetch;
+  let fetches = 0;
+  globalThis.fetch = async () => { fetches++; return { ok: true, json: async () => ({ freeModels: [] }) }; };
+  const catalog = () => [
+    model("openai", "gpt-6-luna", "gpt-luna"),
+    model("openai", "gpt-6.1-terra", "gpt-terra"),
+    model("openai", "gpt-6.2-sol", "gpt-sol"),
+    model("openai", "gpt-6.3-astra", "gpt-astra"),
+    model("opencode-go", "hy3-flash", "hy-flash"),
+    model("opencode-go", "hy4-flash", "hy-flash"),
+    model("opencode", "other", "other"),
+  ];
+  const openaiAliases = ["luna-272k", "terra-272k", "sol-272k", "astra-272k"];
+  const run = async (override) => {
+    writeFileSync(path, JSON.stringify(override));
+    const editor = fakeProviderEditor(catalog());
+    let modelHook, providerHook;
+    const beforeFetches = fetches;
+    await plugin.setup({
+      model: { transform: async fn => { modelHook = fn; } },
+      provider: { transform: async fn => { providerHook = fn; } },
+    });
+    if (providerHook) providerHook(editor);
+    if (modelHook) modelHook({
+      list: () => editor.list().flatMap(r => [...r.models.values()]),
+      update: (p, id, callback) => editor.models.update(p, id, callback),
+    });
+    return { editor, modelHook, providerHook, fetched: fetches - beforeFetches };
+  };
+  try {
+    let result = await run({});
+    assert.ok(result.modelHook && result.providerHook);
+    assert.equal(result.fetched, 1);
+    for (const id of openaiAliases) {
+      const row = result.editor.getModel("openai", id);
+      assert.equal(row.enabled, true);
+      assert.equal(row.limit.context, 272000);
+      assert.equal(row.limit.input, 272000);
+    }
+    assert.equal(result.editor.getModel("openai", "gpt-6-luna").enabled, false);
+    assert.equal(result.editor.getModel("opencode-go", "hy3-flash").enabled, false);
+    assert.equal(result.editor.getModel("opencode-go", "hy-flash-350k").modelID, "hy4-flash");
+    assert.equal(result.editor.getModel("opencode-go", "hy4-flash-350k"), undefined);
+
+    result = await run({ modules: { aliases: false } });
+    assert.ok(result.modelHook && !result.providerHook);
+    assert.equal(result.fetched, 0);
+    assert.equal(result.editor.getModel("openai", "gpt-6-luna").enabled, false);
+    assert.equal(result.editor.getModel("openai", "luna-272k"), undefined);
+    assert.equal(result.editor.getModel("opencode-go", "hy3-flash").enabled, true);
+    assert.equal(result.editor.getModel("opencode-go", "hy-flash-350k"), undefined);
+
+    result = await run({ modules: { allowlist: false } });
+    assert.ok(!result.modelHook && result.providerHook);
+    assert.equal(result.fetched, 1);
+    assert.equal(result.editor.getModel("openai", "gpt-6-luna").enabled, true);
+    assert.equal(result.editor.getModel("opencode-go", "hy3-flash").enabled, true);
+    assert.equal(result.editor.getModel("opencode-go", "hy-flash-350k").modelID, "hy4-flash");
+    assert.equal(result.editor.getModel("opencode-go", "hy4-flash-350k"), undefined);
+    assert.equal(result.editor.getModel("opencode-go", "hy3-flash-350k").limit.context, 350000);
+
+    result = await run({ modules: { allowlist: false, aliases: false } });
+    assert.ok(!result.modelHook && !result.providerHook);
+    assert.equal(result.fetched, 0);
+    assert.deepEqual(result.editor.updates, []);
+
+    result = await run({ providerIDs: [] });
+    assert.equal(result.editor.getModel("opencode-go", "hy-flash-350k"), undefined);
+    assert.equal(result.editor.getModel("opencode-go", "hy4-flash-350k"), undefined);
+    assert.equal(result.editor.getModel("opencode", "other-350k"), undefined);
+    assert.equal(result.editor.getModel("openai", "luna-272k").limit.context, 272000);
+    result = await run({ providerIDs: ["opencode"] });
+    assert.equal(result.editor.getModel("opencode-go", "hy-flash-350k"), undefined);
+    assert.equal(result.editor.getModel("opencode", "other-350k").limit.context, 350000);
+
+    result = await run({ modules: { aliases: false }, policies: {
+      openai: { enabled: ["gpt-6-luna"], disabled: [], limits: { "gpt-6-luna": { context: 123000 } } },
+    } });
+    assert.equal(result.editor.getModel("openai", "gpt-6-luna").enabled, true);
+    assert.equal(result.editor.getModel("openai", "gpt-6-luna").limit.context, 123000);
+    assert.equal(result.editor.getModel("openai", "gpt-6.1-terra").enabled, false);
+
+    result = await run({ policies: { "opencode-go": { enabled: [], disabled: ["hy4-flash"], limits: {} } } });
+    assert.equal(result.editor.getModel("opencode-go", "hy4-flash").enabled, false);
+    assert.notEqual(result.editor.getModel("opencode-go", "hy-flash-350k")?.modelID, "hy4-flash");
+    assert.equal(result.editor.getModel("opencode-go", "hy4-flash-350k"), undefined);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+    rmSync(path);
+  }
+});
+
+test("coverage only counts aliases allowed by final policy and labels reflect additional policy caps", async () => {
+  const plugin = (await import(INDEX)).default;
+  const path = join(tempHome, "coverage.json");
+  process.env.OPENCODE_MODEL_POLICY_CONFIG = path;
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async () => ({ ok: true, json: async () => ({ freeModels: [] }) });
+  try {
+    writeFileSync(path, JSON.stringify({ policies: {
+      "opencode-go": { enabled: ["base-350k"], disabled: [], limits: { "base-350k": { context: 200000 } } },
+    } }));
+    const editor = fakeProviderEditor([
+      model("opencode-go", "base", "other", { name: "Base" }),
+      model("opencode-go", "externally-created-350k", "other", {
+        modelID: "base", limit: { context: 350000 }, name: "External (350k)",
+      }),
+    ]);
+    let modelHook, providerHook;
+    await plugin.setup({
+      model: { transform: async fn => { modelHook = fn; } },
+      provider: { transform: async fn => { providerHook = fn; } },
+    });
+    providerHook(editor);
+    modelHook({
+      list: () => editor.list().flatMap(r => [...r.models.values()]),
+      update: (p, id, callback) => editor.models.update(p, id, callback),
+    });
+    const direct = editor.getModel("opencode-go", "base-350k");
+    assert.equal(direct.enabled, true);
+    assert.equal(direct.modelID, "base");
+    assert.equal(direct.limit.context, 200000);
+    assert.equal(direct.name, "Base (200k)");
+    assert.equal(editor.getModel("opencode-go", "externally-created-350k").enabled, false);
+    assert.equal(editor.getModel("opencode-go", "base").enabled, false);
+
+    const second = fakeProviderEditor([
+      model("opencode-go", "base", "other", { name: "Base" }),
+      model("opencode-go", "existing-350k", "other", { modelID: "base", limit: { context: 350000 } }),
+    ]);
+    writeFileSync(path, JSON.stringify({ policies: { "opencode-go": {
+      enabled: ["base-350k", "existing-350k"], disabled: [], limits: { "existing-350k": { context: 200000 } },
+    } } }));
+    await plugin.setup({
+      model: { transform: async fn => { modelHook = fn; } },
+      provider: { transform: async fn => { providerHook = fn; } },
+    });
+    providerHook(second);
+    modelHook({ list: () => second.list().flatMap(r => [...r.models.values()]),
+      update: (p, id, callback) => second.models.update(p, id, callback) });
+    assert.equal(second.getModel("opencode-go", "base-350k").limit.context, 350000);
+    assert.equal(second.getModel("opencode-go", "existing-350k").limit.context, 200000);
+    assert.equal(second.getModel("opencode-go", "base-350k").enabled, true);
+  } finally {
+    globalThis.fetch = originalFetch;
+    delete process.env.OPENCODE_MODEL_POLICY_CONFIG;
+    rmSync(path);
   }
 });

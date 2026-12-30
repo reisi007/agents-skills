@@ -1,8 +1,9 @@
-// Repo-loaded model allowlist plugin: see README.md for semantics/verification.
-import { readFileSync } from "node:fs"
 import { Plugin } from "@opencode/plugin"
+import { createAccessRuntime } from "./access.mjs"
 import {
   applyPolicy,
+  applyCappedAliases, applyLabelRenames, aliasPermitted, capMarker,
+  loadModelConfig, readBundledConfig, resolveModelConfig,
   compareVersions,
   parseTarget,
   PRERELEASE,
@@ -19,9 +20,16 @@ type FamilyRule = {
   limit?: Cap
   settings?: Record<string, unknown>
   disabled?: boolean
+  sharedContextCap?: boolean
 }
 type FamilyConfig = { families: Record<string, FamilyRule>; quotaUrl?: string; rulesUrl?: string }
 type Config = {
+  modules?: { allowlist: boolean; aliases: boolean; access?: boolean }
+  accessRules?: unknown[]
+  contextCap?: number
+  providerIDs?: string[]
+  aliasSuffix?: string
+  nameSuffix?: string
   policies: Record<string, Policy>
   familyAliases?: FamilyConfig
 }
@@ -56,27 +64,16 @@ type Candidate = {
   rank: number
 }
 type Targets = Record<string, string>
-// Aliases resolved by the current selection pass (not stale/ambiguous last).
 const resolvedAliases = new WeakMap<Targets, Set<string>>()
 
-// config.json drives the allowlist and every family alias. Global opencode.jsonc
-// must NOT declare plugin-owned aliases: its late model transform re-applies
-// config modelIDs after plugin transforms.
-const config: Config = JSON.parse(
-  readFileSync(new URL("./config.json", import.meta.url), "utf8"),
-)
 const reportDiagnostic = (message: string, ...rest: unknown[]) =>
-  console.error(`model-allowlist: ${message}`, ...rest)
+  console.error(`model-policy: ${message}`, ...rest)
 
-// Bounded network access; failures keep the last known evidence.
 async function fetchJson(url: string) {
   const response = await fetch(url, { signal: AbortSignal.timeout(5000) })
   if (!response.ok) throw new Error(`model quota: HTTP ${response.status}`)
   return response.json()
 }
-
-// --- Generic family latest aliases -----------------------------------------
-// One alias per rule from registered catalog metadata; dates never order versions.
 
 function releaseRank(
   model: CatalogModel,
@@ -130,7 +127,6 @@ export function familyCandidates(
   return out
 }
 
-// Free routes need POSITIVE unlimited evidence from the same provider's tracker.
 export function freeModelEvidence(
   document: any,
   families: Record<string, FamilyRule> | undefined,
@@ -154,8 +150,6 @@ export function freeModelEvidence(
   return { known, unlimited }
 }
 
-// Highest stable version wins; only same-version paid/free routes tie-break.
-// Missing/ambiguous/no-stable keeps the last target and reports why.
 export function selectFamilyTargets(
   candidates: Candidate[],
   config: Config,
@@ -210,15 +204,13 @@ export function selectFamilyTargets(
   return result
 }
 
-// Copy chosen catalog metadata; overlay name/forwarding/cap/settings. A missing
-// base leaves the alias untouched. Resolved latest targets hide strictly older
-// concrete versions (same-version routes stay visible); fail-open otherwise.
 export function applyFamilyAliases(
   editor: ProviderEditor,
   config: Config,
   targets: Targets,
   report: (message: string) => void = reportDiagnostic,
 ) {
+  const written = new Set<string>()
   const families = config.familyAliases?.families ?? {}
   for (const [key, rule] of Object.entries(families)) {
     if (rule.disabled) {
@@ -228,29 +220,47 @@ export function applyFamilyAliases(
     const target = targets[rule.alias]
     if (!target) continue
     const { providerID, modelID } = parseTarget(target)
+    if (!aliasPermitted(config, providerID, modelID, rule.alias)) continue
     const base = editor.get(providerID)?.models?.get(modelID)
     if (!base || base.id !== base.modelID) {
       report(`${key}: target ${target} is not in the provider catalog, no alias written`)
+      continue
+    }
+    const nativeContext = (base.limit as Cap | undefined)?.context
+    if (rule.limit?.context !== undefined &&
+        (!Number.isSafeInteger(nativeContext) || nativeContext! <= 0)) {
+      report(`${key}: target has no valid native context, no capped alias written`)
       continue
     }
     editor.models.update(providerID, rule.alias, (draft) => {
       Object.assign(draft, structuredClone(base))
       // The alias stays selectable even if its template was hidden earlier.
       draft.enabled = true
-      draft.name = rule.name
+      draft.name = rule.limit?.context !== undefined && nativeContext! < rule.limit.context
+        ? rule.name.replace(/\s*\([^()]*\)$/, ` (${capMarker(nativeContext!)})`)
+        : rule.name
       draft.modelID = modelID
       if (rule.limit) {
         const limit = { ...draft.limit }
         for (const [key, cap] of Object.entries(rule.limit)) {
           const current = limit[key]
-          limit[key] = typeof current === "number" ? Math.min(current, cap) : cap
+          if (Number.isSafeInteger(current) && current > 0) limit[key] = Math.min(current, cap)
         }
         draft.limit = limit
       }
       if (rule.settings) draft.settings = { ...draft.settings, ...rule.settings }
     })
-    const resolved = resolvedAliases.get(targets)
-    if (!resolved?.has(rule.alias)) continue
+    written.add(rule.alias)
+  }
+  return written
+}
+
+export function applyFamilyVisibility(editor: ProviderEditor, config: Config,
+  targets: Targets, written: Set<string>) {
+  const resolved = resolvedAliases.get(targets)
+  for (const [key, rule] of Object.entries(config.familyAliases?.families ?? {})) {
+    if (!written.has(rule.alias) || !resolved?.has(rule.alias)) continue
+    const { providerID, modelID } = parseTarget(targets[rule.alias])
     const family = key.slice(key.indexOf("/") + 1)
     const targetVersion = versionTuple(rule.versionPattern, modelID)
     if (!targetVersion) continue
@@ -266,7 +276,6 @@ export function applyFamilyAliases(
   }
 }
 
-// Failed/unusable documents keep the last known free-quota evidence.
 export function createFamilyRuntime(config: Config) {
   let free = new Set<string>()
   let knownFree = new Set<string>()
@@ -284,27 +293,32 @@ export function createFamilyRuntime(config: Config) {
 }
 
 export default Plugin.define({
-  id: "model-allowlist",
+  id: "model-policy",
   async setup(ctx) {
-    await ctx.model.transform((editor) => {
-      applyPolicy(editor, config)
-    })
+    let config: Config
+    try {
+      config = loadModelConfig()
+    } catch (error) {
+      // Invalid external settings must not grant an uncapped OpenAI fallback.
+      reportDiagnostic("configuration rejected; denying all models, no aliases", error)
+      config = resolveModelConfig(readBundledConfig(), { modules: { aliases: false, allowlist: true, access: true }, accessRules: [{ effect: "deny", pattern: "*" }] })
+    }
+    const { allowlist, aliases, access } = config.modules!
+    if (!allowlist && !aliases && !access) return
+    const accessRuntime = access ? createAccessRuntime(config.accessRules, ctx.location?.project?.id, aliases, ctx.location?.directory) : undefined
+    const ownedAliases = new Set<string>()
+    if (allowlist) await ctx.model.transform((editor) => applyPolicy(editor, config, ownedAliases))
+    if (accessRuntime) {
+      await ctx.model.transform((editor) => accessRuntime.filter(editor))
+      if (ctx.session?.hook) await accessRuntime.install(ctx)
+      else reportDiagnostic("session hooks unavailable; access filtering is catalog-only")
+    }
 
-    // Fetch the quota document once before aliases so replayable transforms see
-    // current evidence.  A separately configured rules URL is only a worker
-    // document: when it differs from quotaUrl, refreshing it first would let a
-    // failed quota fetch fall back to worker evidence (issue #69), so skip it.
     const families = createFamilyRuntime(config)
-    const quotaUrl = config.familyAliases?.quotaUrl
-    const rulesUrl =
-      config.familyAliases?.rulesUrl ?? (config as any)?.worker?.rulesUrl
-    if (quotaUrl && rulesUrl && quotaUrl !== rulesUrl) {
-      try {
-        families.refresh(await fetchJson(quotaUrl))
-      } catch (error) {
-        reportDiagnostic("family quota refresh failed, keeping last evidence", error)
-      }
-    } else {
+    if (aliases) {
+      const quotaUrl = config.familyAliases?.quotaUrl
+      const rulesUrl = config.familyAliases?.rulesUrl ?? (config as any)?.worker?.rulesUrl
+      // Only the quota-specific evidence is used when the URLs differ (#69).
       const url = quotaUrl ?? rulesUrl
       if (url) {
         try {
@@ -315,17 +329,36 @@ export default Plugin.define({
       }
     }
     const familyState = { targets: {} as Targets }
-    const recompute = (candidates: Candidate[]) => {
-      familyState.targets = selectFamilyTargets(
-        candidates, config, families.freeIDs, familyState.targets,
-        reportDiagnostic, families.knownFreeIDs,
-      )
-    }
-
-    // Plugin-owned aliases: global config aliases would be re-applied/pinned late.
+    if (!aliases) return
     await ctx.provider.transform((editor) => {
-      recompute(familyCandidates(editor as ProviderEditor, config.familyAliases?.families))
-      applyFamilyAliases(editor as ProviderEditor, config, familyState.targets)
+      try {
+        const provider = editor as ProviderEditor
+        accessRuntime?.capture(provider)
+        // Select against the native catalog before the whitelist hides sources
+        // (OpenAI's configured 272k aliases forward to those hidden sources).
+        if (aliases) {
+          const candidates = familyCandidates(provider, config.familyAliases?.families)
+            .filter(c => aliasPermitted(config, c.providerID, c.model.id, c.alias) &&
+              (!accessRuntime || accessRuntime.permits(c.model)))
+          familyState.targets = selectFamilyTargets(candidates, config,
+            families.freeIDs, familyState.targets, reportDiagnostic, families.knownFreeIDs)
+        }
+        // Candidate/alias permission decisions are made before any
+        // materialization. Final provider-independent visibility/caps use
+        // the model hook, so native family sources never disappear from
+        // this provider catalog due to our whitelist, even on replay.
+        const written = applyFamilyAliases(provider, config, familyState.targets)
+        for (const alias of written) {
+          const { providerID } = parseTarget(familyState.targets[alias])
+          ownedAliases.add(`${providerID}/${alias}`)
+        }
+        if (allowlist) applyFamilyVisibility(provider, config, familyState.targets, written)
+        applyLabelRenames(provider, config)
+        for (const plan of applyCappedAliases(provider, config))
+          ownedAliases.add(`${plan.providerID}/${plan.id}`)
+      } catch (error) {
+        reportDiagnostic("provider transform failed", error)
+      }
     })
   },
 })
