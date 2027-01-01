@@ -7,8 +7,6 @@ metadata:
 
 # Project Setup — new-project bootstrap runbook
 
-> **Size note:** over the ~150-line target — the overflow is the icon rules and the golden-gate decision lines.
-
 Every project gets, at scaffold time:
 
 1. A git repo
@@ -17,6 +15,7 @@ Every project gets, at scaffold time:
 4. `AGENTS.skills.md` marker
 5. Conditional project icon (§2.6 — only if artwork exists/is intended)
 6. Skill registration — this skill is registered globally (§2.7)
+7. (Rust projects) mold linker config + CI install (§2.8)
 
 **Scope by project type.** All steps apply to every project type; the icon step is
 conditional/optional (§2.6). `agents-skills` itself is docs/skills/helpers only — do not
@@ -113,11 +112,24 @@ bootstrap it there (reasoning in its `AGENTS.md`).
   project's `.opencode/skills/` / `.agents/skills/` — project skills under `.agents/skills/` are
   auto-discovered (no config entry needed), ID = directory name.
 
+### 2.8 Rust projects
+
+- Commit `.cargo/config.toml` at repo root selecting the mold linker for the host target only:
+  `[target.x86_64-unknown-linux-gnu]` with `linker = "clang"` and
+  `rustflags = ["-C", "link-arg=-fuse-ld=mold"]`; WASM/other targets unaffected.
+  Prerequisites: local `clang` + `mold` — host linking fails without them.
+- In CI, where a Rust job exists, install mold before the first cargo build/test step:
+  `sudo apt-get update && sudo apt-get install -y mold` (Ubuntu); idempotent, failure stops the job.
+- Build verification: compile-only → `cargo check --tests` (`--lib` if test code need not
+  type-check), skipping codegen/linking; test execution → focused `cargo test --lib <filter>`
+  locally, full suites in CI. Run commands in the crate dir (repo root may have no `Cargo.toml`).
+
 ## 3. Verification checklist
 
 
 - [ ] `AGENTS.md` conventions present (language, DoD/tests, gates, docs, E2E tagging)
 - [ ] Gates present: `ratchet check` runs, preset + baseline committed
+- [ ] (Rust projects) `.cargo/config.toml` mold linker committed, mold/clang documented, CI Rust job installs mold
 - [ ] (GUI projects) golden-gate decision recorded in `AGENTS.md` (deterministic harness? platform + reason); when adopted, baselines committed and gate runs
 - [ ] `AGENTS.skills.md` exists, its `agents-skills-consumed:` matches
       `git -C <skills-repo> rev-parse --short HEAD`, `geprüft am:` is today's date
